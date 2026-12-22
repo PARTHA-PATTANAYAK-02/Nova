@@ -106,6 +106,7 @@ import {
   Trash2Icon,
   LogOutIcon,
   TagIcon,
+  DownloadIcon,
 } from "@animateicons/react/lucide";
 
 const TABS = [
@@ -118,7 +119,7 @@ const TABS = [
   { id: "appearance", label: "Appearance & Theme", icon: PaletteIcon, desc: "Display & media quality" },
   { id: "qrcode", label: "Nova QR Code", icon: QrCodeIcon, desc: "Share your profile card" },
   { id: "activity", label: "Your Activity", icon: ActivityIcon, desc: "Time spent & insights" },
-  { id: "install", label: "Install App", icon: Download, desc: "Get Nova on mobile & desktop" },
+  { id: "install", label: "Install App", icon: DownloadIcon, desc: "Get Nova on mobile & desktop" },
   { id: "account", label: "Account & About", icon: Trash2Icon, desc: "Data cache, about & danger" },
 ];
 
