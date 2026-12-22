@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { apiUrl } from "@/lib/api";
 import { getDisplayName } from "@/lib/utils";
+import VoiceDictationButton from "@/components/common/VoiceDictationButton";
 
 const MAX_STORED_MESSAGES = 40;
 
@@ -468,6 +469,14 @@ const NovaAiPanel = ({ user, showWindow, onBack, embedded = false, onClose }) =>
               className="nova-chat__input"
             />
           </div>
+          <VoiceDictationButton
+            disabled={loading}
+            onTranscript={(spoken) =>
+              setInput((prev) =>
+                `${prev}${prev && !prev.endsWith(" ") ? " " : ""}${spoken}`.slice(0, 1000)
+              )
+            }
+          />
           <button
             type="button"
             onClick={() => sendMessage()}

@@ -5,6 +5,8 @@ import MobileBottomNav from "@/components/layout/MobileBottomNav";
 import CommandPalette from "@/components/common/CommandPalette";
 import ScrollToTopButton from "@/components/common/ScrollToTopButton";
 import NovaAiWidget from "@/components/common/NovaAiWidget";
+import ScrollManager from "@/components/common/ScrollManager";
+import RouteProgressBar from "@/components/common/RouteProgressBar";
 
 const MainLayout = ({ children }) => {
   const { pathname } = useLocation();
@@ -14,6 +16,8 @@ const MainLayout = ({ children }) => {
 
   return (
     <div className="relative min-h-dvh w-full">
+      <ScrollManager />
+      <RouteProgressBar />
       <LeftSidebar />
 
       <main

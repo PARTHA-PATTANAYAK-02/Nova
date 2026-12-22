@@ -7,6 +7,7 @@ import { apiUrl } from "@/lib/api";
 import { getDisplayName } from "@/lib/utils";
 
 const TAG_CACHE_TTL_MS = 5 * 60 * 1000;
+const EMPTY_ARRAY = [];
 let cachedTrendingTags = null;
 let cachedTagsFetchedAt = 0;
 let inflightTagsPromise = null;
@@ -75,16 +76,18 @@ export function useMentionAutocomplete({
   onChange,
   inputRef,
   allowHashtags = true,
-  extraUsers = [],
+  extraUsers = EMPTY_ARRAY,
   disabled = false,
 }) {
   const { user, suggestedUsers } = useSelector((s) => s.auth || {});
   const [trigger, setTrigger] = useState(null);
-  const [items, setItems] = useState([]);
+  const [items, setItems] = useState(EMPTY_ARRAY);
   const [loading, setLoading] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
-  const [allTags, setAllTags] = useState(() => cachedTrendingTags || []);
+  const [allTags, setAllTags] = useState(() => cachedTrendingTags || EMPTY_ARRAY);
   const dismissedStartRef = useRef(null);
+  const allTagsRef = useRef(allTags);
+  allTagsRef.current = allTags;
 
   // Local user pool for instant `@` suggestions before network responds
   const localUsers = useMemo(() => {
@@ -98,11 +101,14 @@ export function useMentionAutocomplete({
       out.push(u);
     };
 
-    (extraUsers || []).forEach(pushUser);
-    (suggestedUsers || []).forEach(pushUser);
-    (user?.following || []).forEach(pushUser);
+    (extraUsers || EMPTY_ARRAY).forEach(pushUser);
+    (suggestedUsers || EMPTY_ARRAY).forEach(pushUser);
+    (user?.following || EMPTY_ARRAY).forEach(pushUser);
     return out;
   }, [extraUsers, suggestedUsers, user?.following]);
+
+  const localUsersRef = useRef(localUsers);
+  localUsersRef.current = localUsers;
 
   const updateTriggerFromElement = useCallback(
     (el, nextValue) => {
@@ -131,7 +137,7 @@ export function useMentionAutocomplete({
   // Sync trigger if value is cleared externally (e.g. message sent)
   useEffect(() => {
     if (!value || disabled) {
-      setTrigger(null);
+      setTrigger((prev) => (prev === null ? prev : null));
       dismissedStartRef.current = null;
     }
   }, [value, disabled]);
@@ -139,8 +145,8 @@ export function useMentionAutocomplete({
   // Fetch / filter suggestions whenever active trigger changes
   useEffect(() => {
     if (!trigger || disabled) {
-      setItems([]);
-      setLoading(false);
+      setItems((prev) => (prev.length === 0 ? prev : EMPTY_ARRAY));
+      setLoading((prev) => (prev ? false : prev));
       return undefined;
     }
 
@@ -163,8 +169,9 @@ export function useMentionAutocomplete({
         setItems(filtered.map((t) => ({ kind: "tag", ...t })));
       };
 
-      if (allTags.length > 0) {
-        applyTagFilter(allTags);
+      const cachedNow = allTagsRef.current;
+      if (cachedNow.length > 0) {
+        applyTagFilter(cachedNow);
         setLoading(false);
       } else {
         setLoading(true);
@@ -184,7 +191,7 @@ export function useMentionAutocomplete({
 
     // `@mention` trigger
     const q = trigger.query.toLowerCase();
-    const localMatches = localUsers
+    const localMatches = localUsersRef.current
       .filter((u) => {
         if (!q) return true;
         const uname = (u.username || "").toLowerCase();
@@ -238,7 +245,7 @@ export function useMentionAutocomplete({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [trigger, localUsers, allTags, disabled]);
+  }, [trigger, disabled]);
 
   const close = useCallback(() => {
     if (trigger) dismissedStartRef.current = trigger.start;

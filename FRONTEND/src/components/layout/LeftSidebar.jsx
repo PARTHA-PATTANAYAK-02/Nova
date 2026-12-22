@@ -33,6 +33,24 @@ import {
 import { apiUrl } from "@/lib/api";
 import { getDisplayName, getProfileCompletion } from "@/lib/utils";
 
+const ROUTE_PREFETCHERS = {
+  explore: () => import("@/components/search/SearchPage"),
+  chat: () => import("@/components/chat/ChatPage"),
+  notif: () => import("@/components/notifications/NotificationsPage"),
+  settings: () => import("@/components/settings/SettingsPage"),
+  saved: () => import("@/components/profile/Profile"),
+  profile: () => import("@/components/profile/Profile"),
+};
+
+const prefetchedRoutes = new Set();
+const prefetchRoute = (kind) => {
+  if (!kind || prefetchedRoutes.has(kind)) return;
+  const loader = ROUTE_PREFETCHERS[kind];
+  if (!loader) return;
+  prefetchedRoutes.add(kind);
+  loader().catch(() => prefetchedRoutes.delete(kind));
+};
+
 const LeftSidebar = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -491,7 +509,11 @@ const LeftSidebar = () => {
                 data-kind={item.kind}
                 data-active={isActive}
                 onClick={item.action}
-                onMouseEnter={() => item.iconRef?.current?.startAnimation?.()}
+                onMouseEnter={() => {
+                  item.iconRef?.current?.startAnimation?.();
+                  prefetchRoute(item.kind);
+                }}
+                onPointerDown={() => prefetchRoute(item.kind)}
                 className="nvs2-nav-item group"
               >
                 <span className="nvs2-nav-icon relative">
@@ -533,6 +555,8 @@ const LeftSidebar = () => {
 
           <button
             onClick={() => navigate(`/profile/${user?.username || user?._id}`)}
+            onMouseEnter={() => prefetchRoute("profile")}
+            onPointerDown={() => prefetchRoute("profile")}
             data-active={profileActive}
             className="
               group w-full flex items-center gap-2.5

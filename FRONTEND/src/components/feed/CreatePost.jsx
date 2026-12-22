@@ -28,6 +28,7 @@ import {
 import { TagIcon } from "@animateicons/react/lucide";
 import AnimatedIcon from "@/components/common/AnimatedIcon";
 import MentionAutocomplete, { useMentionAutocomplete } from "@/components/common/MentionAutocomplete";
+import VoiceDictationButton from "@/components/common/VoiceDictationButton";
 import { toast } from "sonner";
 import axios from "axios";
 import { useDispatch, useSelector } from "react-redux";
@@ -967,6 +968,14 @@ const CreatePost = ({ open, setOpen }) => {
                       >
                         {caption.length}/{CAPTION_MAX}
                       </span>
+                      <VoiceDictationButton
+                        size="xs"
+                        onTranscript={(spoken) =>
+                          setCaption((prev) =>
+                            `${prev}${prev && !prev.endsWith(" ") ? " " : ""}${spoken}`.slice(0, CAPTION_MAX)
+                          )
+                        }
+                      />
                     </div>
                   </div>
 
