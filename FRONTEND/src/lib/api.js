@@ -13,6 +13,21 @@ axios.defaults.withCredentials = true;
 
 let isRefreshing = false;
 let failedQueue = [];
+let sessionExpiredEmitted = false;
+
+export const resetSessionExpiredFlag = () => {
+  sessionExpiredEmitted = false;
+};
+
+const emitSessionExpired = () => {
+  if (sessionExpiredEmitted) return;
+  sessionExpiredEmitted = true;
+  window.dispatchEvent(new CustomEvent("nova:session-expired"));
+  // Reset after a short window so future logins/expirations work normally
+  setTimeout(() => {
+    sessionExpiredEmitted = false;
+  }, 4000);
+};
 
 const processQueue = (error) => {
   failedQueue.forEach((prom) => {
@@ -25,18 +40,28 @@ const processQueue = (error) => {
   failedQueue = [];
 };
 
-// Response interceptor for automatic silent token renewal
+// Single global response interceptor for automatic silent token renewal + clean auto-logout
 axios.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
     if (!originalRequest) return Promise.reject(error);
 
+    const reqUrl = originalRequest.url || "";
+    const isRefreshEndpoint = reqUrl.includes("/api/v1/user/refresh-token");
     const isAuthEndpoint =
-      originalRequest.url?.includes("/api/v1/user/refresh-token") ||
-      originalRequest.url?.includes("/api/v1/user/login") ||
-      originalRequest.url?.includes("/api/v1/user/register") ||
-      originalRequest.url?.includes("/api/v1/user/password");
+      isRefreshEndpoint ||
+      reqUrl.includes("/api/v1/user/login") ||
+      reqUrl.includes("/api/v1/user/register") ||
+      reqUrl.includes("/api/v1/user/password") ||
+      reqUrl.includes("/api/v1/user/verify-password") ||
+      reqUrl.includes("/api/v1/user/logout");
+
+    // If the refresh endpoint itself returns 401, force clean auto-logout immediately
+    if (error.response?.status === 401 && isRefreshEndpoint) {
+      emitSessionExpired();
+      return Promise.reject(error);
+    }
 
     if (
       error.response?.status === 401 &&
@@ -63,16 +88,33 @@ axios.interceptors.response.use(
         processQueue(null);
         return axios(originalRequest);
       } catch (refreshErr) {
+        const isAuthFailure =
+          refreshErr?.response?.status === 401 ||
+          refreshErr?.response?.status === 403;
+
+        if (isAuthFailure) {
+          emitSessionExpired();
+        }
+
         const sessionExpiredError = {
           ...refreshErr,
-          message: "Session expired. Please log in again.",
-          response: {
-            ...refreshErr.response,
-            data: {
-              ...(refreshErr.response?.data || {}),
-              message: "Session expired. Please log in again.",
-            },
-          },
+          config: originalRequest,
+          isSessionExpired: isAuthFailure,
+          message: isAuthFailure
+            ? "Session expired. Please log in again."
+            : refreshErr?.message || "Network error. Please retry.",
+          response: refreshErr?.response
+            ? {
+                ...refreshErr.response,
+                data: {
+                  ...(refreshErr.response.data || {}),
+                  message: isAuthFailure
+                    ? "Session expired. Please log in again."
+                    : refreshErr.response.data?.message ||
+                      "Network error. Please retry.",
+                },
+              }
+            : undefined,
         };
         processQueue(sessionExpiredError);
         return Promise.reject(sessionExpiredError);
@@ -81,7 +123,15 @@ axios.interceptors.response.use(
       }
     }
 
+    // Retried request still returned 401 after refresh -> session is definitely invalid
+    if (
+      error.response?.status === 401 &&
+      originalRequest._retry &&
+      !isAuthEndpoint
+    ) {
+      emitSessionExpired();
+    }
+
     return Promise.reject(error);
   },
 );
-

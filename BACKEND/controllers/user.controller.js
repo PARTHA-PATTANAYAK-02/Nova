@@ -18,6 +18,14 @@ import {
   clearAuthCookie,
 } from "../utils/authCookie.js";
 import { generateAccessToken, generateRefreshToken } from "../utils/token.js";
+import {
+  createSession,
+  findActiveSession,
+  getActiveSessionsForUser,
+  revokeOtherSessions,
+  revokeSessionById,
+  touchSession,
+} from "../utils/session.js";
 
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const normalizeEmail = (email) => email?.trim().toLowerCase();
@@ -207,8 +215,9 @@ export const verifyRegistrationOtp = async (req, res) => {
 
     const hashedPassword = await bcrypt.hash(password, 12);
     const user = await User.create({ email, fullName, password: hashedPassword });
-    const token = generateAccessToken(user._id);
-    const refreshToken = generateRefreshToken(user._id);
+    const sessionId = await createSession(user._id, req);
+    const token = generateAccessToken(user._id, sessionId);
+    const refreshToken = generateRefreshToken(user._id, sessionId);
     const safeUser = user.toObject();
     delete safeUser.password;
 
@@ -412,8 +421,9 @@ export const login = async (req, res) => {
       });
     }
 
-    const token = generateAccessToken(user._id);
-    const refreshToken = generateRefreshToken(user._id);
+    const sessionId = await createSession(user._id, req);
+    const token = generateAccessToken(user._id, sessionId);
+    const refreshToken = generateRefreshToken(user._id, sessionId);
 
     // populate each post if in the posts array
     const populatedPosts = await Promise.all(
@@ -469,8 +479,23 @@ export const refreshToken = async (req, res) => {
         if (decode?.userId) {
           const user = await User.findById(decode.userId).select("-password");
           if (user) {
-            const newAccessToken = generateAccessToken(user._id);
-            const newRefreshToken = generateRefreshToken(user._id);
+            let sid = decode.sid || null;
+            if (sid) {
+              const session = await findActiveSession(sid, user._id);
+              if (!session) {
+                clearAuthCookie(res);
+                return res.status(401).json({
+                  success: false,
+                  message: "Session expired. Please log in again.",
+                });
+              }
+              touchSession(session, req);
+            } else {
+              sid = await createSession(user._id, req);
+            }
+
+            const newAccessToken = generateAccessToken(user._id, sid);
+            const newRefreshToken = generateRefreshToken(user._id, sid);
 
             return res
               .cookie("token", newAccessToken, accessTokenCookieOptions)
@@ -498,8 +523,23 @@ export const refreshToken = async (req, res) => {
         if (decodeAccess?.userId) {
           const user = await User.findById(decodeAccess.userId).select("-password");
           if (user) {
-            const newAccessToken = generateAccessToken(user._id);
-            const newRefreshToken = generateRefreshToken(user._id);
+            let sid = decodeAccess.sid || null;
+            if (sid) {
+              const session = await findActiveSession(sid, user._id);
+              if (!session) {
+                clearAuthCookie(res);
+                return res.status(401).json({
+                  success: false,
+                  message: "Session expired. Please log in again.",
+                });
+              }
+              touchSession(session, req);
+            } else {
+              sid = await createSession(user._id, req);
+            }
+
+            const newAccessToken = generateAccessToken(user._id, sid);
+            const newRefreshToken = generateRefreshToken(user._id, sid);
 
             return res
               .cookie("token", newAccessToken, accessTokenCookieOptions)
@@ -532,8 +572,21 @@ export const refreshToken = async (req, res) => {
   }
 };
 
-export const logout = async (_, res) => {
+export const logout = async (req, res) => {
   try {
+    const rawRefresh = req.cookies?.refreshToken;
+    const rawAccess = req.cookies?.token;
+    const candidate = rawRefresh || rawAccess;
+    if (candidate) {
+      try {
+        const decoded = jwt.verify(candidate, environment.authentication.jwtSecret);
+        if (decoded?.sid && decoded?.userId) {
+          await revokeSessionById(decoded.sid, decoded.userId);
+        }
+      } catch {
+        // Token already expired or invalid; still clear cookies below
+      }
+    }
     clearAuthCookie(res);
     return res.json({
       message: "Logged out successfully.",
@@ -542,6 +595,72 @@ export const logout = async (_, res) => {
   } catch (error) {
     console.error("logout error:", error);
     return res.status(500).json({ success: false, message: "Logout failed" });
+  }
+};
+
+export const getActiveSessions = async (req, res) => {
+  try {
+    let currentSessionId = req.sessionId || null;
+
+    // If the user is on a legacy token without a sessionId, lazily create one
+    // so their current device always shows accurately in the list.
+    if (!currentSessionId) {
+      currentSessionId = await createSession(req.id, req);
+      const newAccessToken = generateAccessToken(req.id, currentSessionId);
+      const newRefreshToken = generateRefreshToken(req.id, currentSessionId);
+      res.cookie("token", newAccessToken, accessTokenCookieOptions);
+      res.cookie("refreshToken", newRefreshToken, refreshTokenCookieOptions);
+    }
+
+    const sessions = await getActiveSessionsForUser(req.id, currentSessionId);
+    return res.status(200).json({
+      success: true,
+      sessions,
+    });
+  } catch (error) {
+    console.error("getActiveSessions error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to load active sessions.",
+    });
+  }
+};
+
+export const revokeSession = async (req, res) => {
+  try {
+    const { sessionId } = req.params;
+    if (!sessionId) {
+      return res.status(400).json({
+        success: false,
+        message: "Session ID is required.",
+      });
+    }
+
+    if (req.sessionId && sessionId === req.sessionId) {
+      return res.status(400).json({
+        success: false,
+        message: "Use Log Out to sign out from your current device.",
+      });
+    }
+
+    const result = await revokeSessionById(sessionId, req.id);
+    if (!result?.deletedCount) {
+      return res.status(404).json({
+        success: false,
+        message: "Session not found or already logged out.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Device signed out successfully.",
+    });
+  } catch (error) {
+    console.error("revokeSession error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to sign out device.",
+    });
   }
 };
 
@@ -568,8 +687,15 @@ export const logoutOtherSessions = async (req, res) => {
       });
     }
 
-    const newAccessToken = generateAccessToken(user._id);
-    const newRefreshToken = generateRefreshToken(user._id);
+    let currentSessionId = req.sessionId || null;
+    if (!currentSessionId) {
+      currentSessionId = await createSession(user._id, req);
+    }
+
+    const deleted = await revokeOtherSessions(user._id, currentSessionId);
+
+    const newAccessToken = generateAccessToken(user._id, currentSessionId);
+    const newRefreshToken = generateRefreshToken(user._id, currentSessionId);
 
     return res
       .cookie("token", newAccessToken, accessTokenCookieOptions)
@@ -577,7 +703,11 @@ export const logoutOtherSessions = async (req, res) => {
       .status(200)
       .json({
         success: true,
-        message: "All other sessions have been logged out successfully.",
+        revokedCount: deleted?.deletedCount || 0,
+        message:
+          deleted?.deletedCount > 0
+            ? `Signed out ${deleted.deletedCount} other session(s) successfully.`
+            : "No other active sessions found.",
       });
   } catch (error) {
     console.error("logoutOtherSessions error:", error);

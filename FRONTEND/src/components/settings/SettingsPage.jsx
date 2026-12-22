@@ -679,12 +679,67 @@ const SettingsPage = () => {
   const [qrModalOpen, setQrModalOpen] = useState(false);
 
   /* ═══════════════════════════════════════════════
-     TAB 2: SECURITY MODALS
+     TAB 2: SECURITY MODALS & REAL ACTIVE SESSIONS
      ═══════════════════════════════════════════════ */
+  const [sessions, setSessions] = useState([]);
+  const [sessionsLoading, setSessionsLoading] = useState(false);
+  const [revokingSessionId, setRevokingSessionId] = useState(null);
   const [logoutOthersModalOpen, setLogoutOthersModalOpen] = useState(false);
   const [logoutOthersPassword, setLogoutOthersPassword] = useState("");
   const [logoutOthersLoading, setLogoutOthersLoading] = useState(false);
   const [showLogoutPassword, setShowLogoutPassword] = useState(false);
+
+  const loadActiveSessions = async () => {
+    setSessionsLoading(true);
+    try {
+      const res = await axios.get(apiUrl("/api/v1/user/sessions"), {
+        withCredentials: true,
+      });
+      if (res.data?.success) {
+        setSessions(res.data.sessions || []);
+      }
+    } catch {
+      // Keep previous list if transient network issue
+    } finally {
+      setSessionsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === "security") {
+      loadActiveSessions();
+    }
+  }, [activeTab]);
+
+  const formatLastActive = (iso) => {
+    if (!iso) return "Active recently";
+    const diffMs = Date.now() - new Date(iso).getTime();
+    const mins = Math.floor(diffMs / 60000);
+    if (mins < 5) return "Active now";
+    if (mins < 60) return `Active ${mins}m ago`;
+    const hours = Math.floor(mins / 60);
+    if (hours < 24) return `Active ${hours}h ago`;
+    const days = Math.floor(hours / 24);
+    return `Active ${days}d ago`;
+  };
+
+  const handleRevokeSession = async (sessionId) => {
+    if (!sessionId || revokingSessionId) return;
+    setRevokingSessionId(sessionId);
+    try {
+      const res = await axios.delete(apiUrl(`/api/v1/user/sessions/${sessionId}`), {
+        withCredentials: true,
+      });
+      if (res.data?.success) {
+        setSessions((prev) => prev.filter((s) => s.sessionId !== sessionId));
+        toast.success(res.data.message || "Device signed out!");
+      }
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Unable to sign out that device."));
+    } finally {
+      setRevokingSessionId(null);
+    }
+  };
 
   const handleLogoutOtherSessions = async (e) => {
     e.preventDefault();
@@ -703,6 +758,7 @@ const SettingsPage = () => {
         toast.success(res.data.message || "All other sessions have been logged out!");
         setLogoutOthersModalOpen(false);
         setLogoutOthersPassword("");
+        loadActiveSessions();
       }
     } catch (err) {
       toast.error(getErrorMessage(err, "Incorrect password. Could not log out other sessions."));
@@ -1677,39 +1733,128 @@ const SettingsPage = () => {
 
               {/* Active Sessions */}
               <div className="p-5 rounded-2xl bg-[var(--surface-2)]/50 border border-[var(--border)] space-y-4">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <h3 className="text-sm font-bold flex items-center gap-2 text-[var(--foreground)]">
                     <ShieldCheck className="size-4 text-emerald-400" />
                     Recognized Devices & Active Sessions
                   </h3>
-                  <span className="text-[11px] text-[var(--muted-foreground)]">
-                    1 Active Session
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] text-[var(--muted-foreground)]">
+                      {sessionsLoading && sessions.length === 0
+                        ? "Checking…"
+                        : `${Math.max(1, sessions.length)} Active ${
+                            sessions.length === 1 ? "Session" : "Sessions"
+                          }`}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={loadActiveSessions}
+                      disabled={sessionsLoading}
+                      title="Refresh active sessions"
+                      className="p-1.5 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface)] transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <RefreshCw
+                        className={`size-3.5 ${sessionsLoading ? "animate-spin" : ""}`}
+                      />
+                    </button>
+                  </div>
                 </div>
 
-                <div className="flex items-center justify-between p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--border)]/60">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2.5 rounded-xl bg-primary/10 text-primary">
-                      {currentDevice.isMobile ? (
-                        <Smartphone className="size-5" />
-                      ) : (
-                        <Laptop className="size-5" />
-                      )}
-                    </div>
-                    <div>
-                      <p className="text-xs sm:text-sm font-semibold text-[var(--foreground)] flex items-center gap-2">
-                        <span>{currentDevice.os} • {currentDevice.browser}</span>
-                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                          THIS DEVICE
-                        </span>
-                      </p>
-                      <p className="text-[11px] text-[var(--muted-foreground)] mt-0.5">
-                        Active right now • Authenticated via secure HTTP-only session
-                      </p>
-                    </div>
+                {sessions.length === 0 && sessionsLoading ? (
+                  <div className="flex items-center gap-2 text-xs text-[var(--muted-foreground)] py-3">
+                    <Loader2 className="size-4 animate-spin" />
+                    Loading active devices…
                   </div>
-                  <span className="size-2.5 rounded-full bg-emerald-400 animate-pulse" title="Online" />
-                </div>
+                ) : sessions.length === 0 ? (
+                  <div className="flex items-center justify-between p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--border)]/60">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2.5 rounded-xl bg-primary/10 text-primary">
+                        {currentDevice.isMobile ? (
+                          <Smartphone className="size-5" />
+                        ) : (
+                          <Laptop className="size-5" />
+                        )}
+                      </div>
+                      <div>
+                        <p className="text-xs sm:text-sm font-semibold text-[var(--foreground)] flex items-center gap-2">
+                          <span>{currentDevice.os} • {currentDevice.browser}</span>
+                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                            THIS DEVICE
+                          </span>
+                        </p>
+                        <p className="text-[11px] text-[var(--muted-foreground)] mt-0.5">
+                          Active right now • Authenticated via secure HTTP-only session
+                        </p>
+                      </div>
+                    </div>
+                    <span className="size-2.5 rounded-full bg-emerald-400 animate-pulse" title="Online" />
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {sessions.map((s) => {
+                      const isMobile = s.deviceType === "mobile" || s.deviceType === "tablet";
+                      return (
+                        <div
+                          key={s.sessionId}
+                          className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--border)]/60"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div
+                              className={`p-2.5 rounded-xl shrink-0 ${
+                                s.isCurrent
+                                  ? "bg-primary/10 text-primary"
+                                  : "bg-[var(--surface-2)] text-[var(--muted-foreground)]"
+                              }`}
+                            >
+                              {isMobile ? (
+                                <Smartphone className="size-5" />
+                              ) : (
+                                <Laptop className="size-5" />
+                              )}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-xs sm:text-sm font-semibold text-[var(--foreground)] flex items-center gap-2 flex-wrap">
+                                <span className="truncate">
+                                  {s.os} • {s.browser}
+                                </span>
+                                {s.isCurrent && (
+                                  <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                                    THIS DEVICE
+                                  </span>
+                                )}
+                              </p>
+                              <p className="text-[11px] text-[var(--muted-foreground)] mt-0.5 truncate">
+                                {s.isCurrent ? "Active right now" : formatLastActive(s.lastActiveAt)}
+                                {s.ip ? ` • IP ${s.ip}` : ""}
+                              </p>
+                            </div>
+                          </div>
+
+                          {s.isCurrent ? (
+                            <span
+                              className="size-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0"
+                              title="Online"
+                            />
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleRevokeSession(s.sessionId)}
+                              disabled={revokingSessionId === s.sessionId}
+                              className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-red-400 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 transition-all cursor-pointer disabled:opacity-50"
+                            >
+                              {revokingSessionId === s.sessionId ? (
+                                <Loader2 className="size-3 animate-spin" />
+                              ) : (
+                                <LogOut className="size-3" />
+                              )}
+                              Sign out
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
 
                 <div className="pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-t border-[var(--border)]/40">
                   <p className="text-xs text-[var(--muted-foreground)]">
@@ -1721,7 +1866,8 @@ const SettingsPage = () => {
                       setLogoutOthersPassword("");
                       setLogoutOthersModalOpen(true);
                     }}
-                    className="self-start sm:self-auto px-3.5 py-2 rounded-xl text-xs font-semibold text-[var(--danger)] bg-[var(--danger)]/8 hover:bg-[var(--danger)]/15 border border-[var(--danger)]/20 transition-all active:scale-95"
+                    disabled={sessions.length > 0 && sessions.every((s) => s.isCurrent)}
+                    className="self-start sm:self-auto px-3.5 py-2 rounded-xl text-xs font-semibold text-[var(--danger)] bg-[var(--danger)]/8 hover:bg-[var(--danger)]/15 border border-[var(--danger)]/20 transition-all active:scale-95 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                   >
                     Log Out of Other Sessions
                   </button>

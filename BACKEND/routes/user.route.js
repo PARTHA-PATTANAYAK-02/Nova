@@ -5,6 +5,7 @@ import {
   checkUsernameAvailability,
   followOrUnfollow,
   getCurrentUser,
+  getActiveSessions,
   getProfile,
   getSuggestedUsers,
   login,
@@ -15,6 +16,7 @@ import {
   requestPasswordResetOtp,
   requestRegistrationOtp,
   resetPasswordWithOtp,
+  revokeSession,
   searchUsers,
   verifyPasswordResetOtp,
   verifyRegistrationOtp,
@@ -52,7 +54,9 @@ router.route("/password/request-otp").post(requestPasswordResetOtp);
 router.route("/password/verify-otp").post(verifyPasswordResetOtp);
 router.route("/password/reset").post(resetPasswordWithOtp);
 router.route("/logout").get(logout);
+router.route("/sessions").get(isAuthenticated, getActiveSessions);
 router.route("/sessions/logout-others").post(isAuthenticated, logoutOtherSessions);
+router.route("/sessions/:sessionId").delete(isAuthenticated, revokeSession);
 router.route("/account").delete(isAuthenticated, deleteAccount);
 router.route("/username/availability").get(isAuthenticated, checkUsernameAvailability);
 router.route("/verify-password").post(isAuthenticated, verifyPassword);

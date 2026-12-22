@@ -20,6 +20,7 @@ import { API_BASE_URL, apiUrl } from "./lib/api";
 import { playMessageSound, playReactionSound } from "./lib/sound";
 import NetworkStatusBanner from "@/components/common/NetworkStatusBanner";
 import PwaManager from "@/components/common/PwaManager";
+import { toast } from "sonner";
 
 // Code-split route components for optimized bundle size & fast initial paint
 import ProfileSkeleton from "@/components/profile/ProfileSkeleton";
@@ -289,7 +290,7 @@ function App() {
     };
   }, [currentUserId, dispatch, hasUser]);
 
-  // Proactive background silent refresh every 15 minutes so sessions never expire
+  // Proactive background silent refresh every 15 minutes + guaranteed auto-logout listener
   useEffect(() => {
     if (!currentUserId) return undefined;
 
@@ -303,22 +304,19 @@ function App() {
         .catch(() => {});
     }, 15 * 60 * 1000);
 
-    const interceptorId = axios.interceptors.response.use(
-      (response) => response,
-      (error) => {
-        const isRefreshUrl = error.config?.url?.includes("/api/v1/user/refresh-token");
-        const isFinal401 = error.response?.status === 401 && (isRefreshUrl || error.config?._retry);
+    const handleSessionExpired = () => {
+      dispatch(setAuthUser(null));
+      dispatch(setSelectedPost(null));
+      toast.error("Session expired. Please log in again.", {
+        id: "nova-session-expired",
+      });
+    };
 
-        if (isFinal401) {
-          dispatch(setAuthUser(null));
-        }
-        return Promise.reject(error);
-      },
-    );
+    window.addEventListener("nova:session-expired", handleSessionExpired);
 
     return () => {
       clearInterval(refreshInterval);
-      axios.interceptors.response.eject(interceptorId);
+      window.removeEventListener("nova:session-expired", handleSessionExpired);
     };
   }, [currentUserId, dispatch]);
 

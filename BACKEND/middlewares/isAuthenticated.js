@@ -1,8 +1,17 @@
 import jwt from "jsonwebtoken";
 import { environment } from "../config/environment.js";
-import { accessTokenCookieOptions, refreshTokenCookieOptions } from "../utils/authCookie.js";
+import {
+  accessTokenCookieOptions,
+  clearAuthCookie,
+  refreshTokenCookieOptions,
+} from "../utils/authCookie.js";
 import { generateAccessToken, generateRefreshToken } from "../utils/token.js";
 import { User } from "../models/user.model.js";
+import {
+  createSession,
+  findActiveSession,
+  touchSession,
+} from "../utils/session.js";
 
 const isAuthenticated = async (req, res, next) => {
   const token = req.cookies?.token;
@@ -12,10 +21,22 @@ const isAuthenticated = async (req, res, next) => {
     try {
       const decode = jwt.verify(token, environment.authentication.jwtSecret);
       if (decode?.userId) {
+        if (decode.sid) {
+          const session = await findActiveSession(decode.sid, decode.userId);
+          if (!session) {
+            clearAuthCookie(res);
+            return res.status(401).json({
+              message: "Session expired. Please log in again.",
+              success: false,
+            });
+          }
+          touchSession(session, req);
+          req.sessionId = decode.sid;
+        }
         req.id = decode.userId;
         return next();
       }
-    } catch (tokenError) {
+    } catch {
       // Access token expired or invalid; fall through to refresh token verification
     }
   }
@@ -30,21 +51,36 @@ const isAuthenticated = async (req, res, next) => {
       if (decodeRefresh?.userId) {
         const userExists = await User.exists({ _id: decodeRefresh.userId });
         if (userExists) {
-          const newAccessToken = generateAccessToken(decodeRefresh.userId);
-          const newRefreshToken = generateRefreshToken(decodeRefresh.userId);
-          // Sliding session: keep active users logged in smoothly
+          let sid = decodeRefresh.sid || null;
+          if (sid) {
+            const session = await findActiveSession(sid, decodeRefresh.userId);
+            if (!session) {
+              clearAuthCookie(res);
+              return res.status(401).json({
+                message: "Session expired. Please log in again.",
+                success: false,
+              });
+            }
+            touchSession(session, req);
+          } else {
+            // Seamlessly upgrade legacy tokens (pre-session-tracking) to a tracked DB session
+            sid = await createSession(decodeRefresh.userId, req);
+          }
+
+          const newAccessToken = generateAccessToken(decodeRefresh.userId, sid);
+          const newRefreshToken = generateRefreshToken(decodeRefresh.userId, sid);
           res.cookie("token", newAccessToken, accessTokenCookieOptions);
           res.cookie("refreshToken", newRefreshToken, refreshTokenCookieOptions);
           req.id = decodeRefresh.userId;
+          req.sessionId = sid;
           return next();
         }
       }
-    } catch (refreshError) {
+    } catch {
       // Refresh token is expired or invalid
     }
   }
 
-  // Neither token is valid. Return 401 without prematurely wiping cookies here
   return res.status(401).json({
     message: "Session expired. Please log in again.",
     success: false,
