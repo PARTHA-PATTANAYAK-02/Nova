@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+// eslint-disable-next-line no-unused-vars -- used in JSX as <motion.*>
+import { AnimatePresence, motion } from "framer-motion";
 import {
   Check,
   Copy,
@@ -109,8 +111,6 @@ const StoryCardModal = ({ isOpen, onClose, post, profile, postUrl }) => {
     };
   }, [isOpen, isProfile, targetEntity, post, profile, activePreset, aspect, showCaption, showStats, showQr, mediaIndex, postUrl]);
 
-  if (!isOpen || !targetEntity) return null;
-
   const safeHandle = (
     isProfile
       ? profile?.username || "nova-profile"
@@ -203,17 +203,40 @@ const StoryCardModal = ({ isOpen, onClose, post, profile, postUrl }) => {
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[10050] flex items-center justify-center p-3 sm:p-5 bg-black/75 backdrop-blur-md animate-in fade-in duration-150"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Story Card Generator"
-    >
-      <div
-        className="w-full max-w-[820px] max-h-[92dvh] flex flex-col md:flex-row rounded-3xl border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <AnimatePresence>
+      {isOpen && targetEntity && (
+        <motion.div
+          key="story-card-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18, ease: "easeOut" }}
+          className="fixed inset-0 z-[10050] flex items-center justify-center p-3 sm:p-5 bg-black/75 backdrop-blur-md"
+          onClick={onClose}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Story Card Generator"
+        >
+          <motion.div
+            key="story-card-dialog"
+            initial={{ opacity: 0, scale: 0.88, y: 24, filter: "blur(4px)" }}
+            animate={{
+              opacity: 1,
+              scale: 1,
+              y: 0,
+              filter: "blur(0px)",
+              transition: { type: "spring", stiffness: 360, damping: 28, mass: 0.85 },
+            }}
+            exit={{
+              opacity: 0,
+              scale: 0.9,
+              y: 22,
+              filter: "blur(4px)",
+              transition: { duration: 0.22, ease: [0.4, 0, 1, 1] },
+            }}
+            className="w-full max-w-[820px] max-h-[92dvh] flex flex-col md:flex-row rounded-3xl border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] shadow-2xl overflow-hidden will-change-transform"
+            onClick={(e) => e.stopPropagation()}
+          >
         {/* ═══ LEFT / TOP: LIVE PREVIEW ═══ */}
         <div className="relative flex-1 min-h-[300px] max-h-[50dvh] md:max-h-[92dvh] bg-[var(--background)]/70 flex items-center justify-center p-4 sm:p-6 overflow-hidden border-b md:border-b-0 md:border-r border-[var(--border)]/60">
           <button
@@ -456,8 +479,10 @@ const StoryCardModal = ({ isOpen, onClose, post, profile, postUrl }) => {
             </div>
           </div>
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
+      )}
+    </AnimatePresence>
   );
 };
 

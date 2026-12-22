@@ -24,6 +24,9 @@ function DialogOverlay({ className, ...props }) {
       className={cn(
         "fixed inset-0 z-50",
         "bg-[var(--overlay)] backdrop-blur-[8px]",
+        "data-[state=open]:animate-in data-[state=closed]:animate-out",
+        "data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+        "duration-200 ease-out",
         className,
       )}
       {...props}
@@ -60,6 +63,11 @@ function DialogContent({
           "bg-[var(--surface)] border border-[var(--border)]",
           "text-[var(--foreground)]",
           "shadow-[0_32px_80px_-24px_rgba(0,0,0,.35),0_8px_24px_-12px_var(--glow)]",
+          "data-[state=open]:animate-in data-[state=closed]:animate-out",
+          "data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+          "data-[state=closed]:zoom-out-90 data-[state=open]:zoom-in-90",
+          "data-[state=closed]:slide-out-to-bottom-4 data-[state=open]:slide-in-from-bottom-4",
+          "data-[state=open]:duration-300 data-[state=closed]:duration-200 ease-out",
           "outline-none focus:outline-none",
           className,
         )}

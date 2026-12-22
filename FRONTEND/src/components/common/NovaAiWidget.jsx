@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
+// eslint-disable-next-line no-unused-vars -- used in JSX as <motion.*>
+import { AnimatePresence, motion } from "framer-motion";
 import { useLocation } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { X } from "lucide-react";
@@ -65,45 +67,82 @@ const NovaAiWidget = () => {
 
   return (
     <>
-      {/* Subtle tap-outside backdrop on mobile */}
-      {open && (
-        <div
-          className="fixed inset-0 z-[10010] bg-black/45 backdrop-blur-[2px] md:hidden animate-in fade-in duration-150"
-          onClick={() => setOpen(false)}
-          aria-hidden="true"
-        />
-      )}
-
-      {/* Floating Nova AI chat drawer */}
-      {open && (
-        <div
-          ref={drawerRef}
-          role="dialog"
-          aria-modal="false"
-          aria-label="Nova AI Assistant"
-          className="
-            fixed z-[10020] overflow-hidden
-            inset-x-3 bottom-[calc(8.75rem+env(safe-area-inset-bottom,0px))] h-[min(68dvh,540px)]
-            md:inset-x-auto md:right-6 md:bottom-[5.25rem] md:w-[390px] md:h-[min(72dvh,580px)]
-            rounded-3xl border border-[var(--border)]
-            bg-[var(--surface)] shadow-[0_24px_60px_-12px_rgba(0,0,0,0.6)]
-            animate-in fade-in zoom-in-95 duration-150
-          "
-        >
-          <NovaAiPanel
-            user={user}
-            showWindow={open}
-            embedded
-            onClose={() => setOpen(false)}
+      {/* Mobile tap-outside backdrop */}
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            key="nova-ai-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.25, ease: "easeOut" }}
+            className="fixed inset-0 z-[10010] bg-black/50 backdrop-blur-[3px] md:hidden"
+            onClick={() => setOpen(false)}
+            aria-hidden="true"
           />
-        </div>
-      )}
+        )}
+      </AnimatePresence>
 
-      {/* Floating Nova AI launcher orb (every page except /chat) */}
-      <button
+      {/* Floating Nova AI drawer — expands smoothly out of & folds back into the bottom-right orb */}
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            key="nova-ai-drawer"
+            ref={drawerRef}
+            role="dialog"
+            aria-modal="false"
+            aria-label="Nova AI Assistant"
+            initial={{ opacity: 0, y: 36, scale: 0.72, filter: "blur(6px)" }}
+            animate={{
+              opacity: 1,
+              y: 0,
+              scale: 1,
+              filter: "blur(0px)",
+              transition: {
+                type: "spring",
+                stiffness: 360,
+                damping: 28,
+                mass: 0.85,
+                opacity: { duration: 0.22, ease: "easeOut" },
+                filter: { duration: 0.22, ease: "easeOut" },
+              },
+            }}
+            exit={{
+              opacity: 0,
+              y: 34,
+              scale: 0.72,
+              filter: "blur(5px)",
+              transition: {
+                duration: 0.26,
+                ease: [0.4, 0, 1, 1],
+              },
+            }}
+            style={{ transformOrigin: "calc(100% - 24px) 100%" }}
+            className="
+              fixed z-[10020] overflow-hidden will-change-transform
+              inset-x-3 bottom-[calc(8.75rem+env(safe-area-inset-bottom,0px))] h-[min(68dvh,540px)]
+              md:inset-x-auto md:right-6 md:bottom-[5.25rem] md:w-[390px] md:h-[min(72dvh,580px)]
+              rounded-3xl border border-[var(--border)]
+              bg-[var(--surface)] shadow-[0_28px_70px_-14px_rgba(0,0,0,0.68)]
+            "
+          >
+            <NovaAiPanel
+              user={user}
+              showWindow={open}
+              embedded
+              onClose={() => setOpen(false)}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Floating Nova AI launcher orb — morphs smoothly between Orb and Close X */}
+      <motion.button
         ref={orbRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
+        whileHover={{ scale: 1.07 }}
+        whileTap={{ scale: 0.9 }}
         aria-label={open ? "Close Nova AI Assistant" : "Open Nova AI Assistant"}
         title={open ? "Close Nova AI" : "Ask Nova AI"}
         className="
@@ -111,22 +150,38 @@ const NovaAiWidget = () => {
           bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] md:bottom-6
           group flex items-center justify-center
           size-12 rounded-full
-          transition-transform duration-200 ease-out
-          hover:scale-105 active:scale-92 cursor-pointer outline-none
+          cursor-pointer outline-none
           focus-visible:ring-2 focus-visible:ring-cyan-400/60
         "
       >
-        {open ? (
-          <div className="size-12 rounded-full bg-[var(--surface)] border border-[var(--border)] shadow-[0_10px_28px_-8px_rgba(0,0,0,0.5)] flex items-center justify-center text-[var(--foreground)]">
-            <X className="size-5" />
-          </div>
-        ) : (
-          <NovaAiOrb
-            size="md"
-            className="!size-12 shadow-[0_0_24px_rgba(139,92,246,0.45)] group-hover:shadow-[0_0_30px_rgba(34,211,238,0.55)] transition-shadow"
-          />
-        )}
-      </button>
+        <AnimatePresence mode="wait" initial={false}>
+          {open ? (
+            <motion.div
+              key="orb-close"
+              initial={{ opacity: 0, rotate: -90, scale: 0.65 }}
+              animate={{ opacity: 1, rotate: 0, scale: 1 }}
+              exit={{ opacity: 0, rotate: 90, scale: 0.65 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              className="size-12 rounded-full bg-[var(--surface)] border border-[var(--border)] shadow-[0_12px_30px_-8px_rgba(0,0,0,0.55)] flex items-center justify-center text-[var(--foreground)]"
+            >
+              <X className="size-5" />
+            </motion.div>
+          ) : (
+            <motion.div
+              key="orb-open"
+              initial={{ opacity: 0, rotate: 70, scale: 0.65 }}
+              animate={{ opacity: 1, rotate: 0, scale: 1 }}
+              exit={{ opacity: 0, rotate: -70, scale: 0.65 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <NovaAiOrb
+                size="md"
+                className="!size-12 shadow-[0_0_24px_rgba(139,92,246,0.45)] group-hover:shadow-[0_0_32px_rgba(34,211,238,0.6)] transition-shadow"
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </motion.button>
     </>
   );
 };
