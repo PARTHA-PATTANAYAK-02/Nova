@@ -17,6 +17,7 @@ import {
   Palette,
   Download,
   PlusSquare,
+  Sparkles,
   Sun,
   Moon,
   Loader2,
@@ -225,6 +226,19 @@ const CommandPalette = () => {
               heading="Quick Actions"
               className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:font-bold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-[var(--muted-foreground)]"
             >
+              <Command.Item
+                value="ask nova ai assistant help gemini bot caption bio"
+                onSelect={() =>
+                  runAction(() =>
+                    window.dispatchEvent(new CustomEvent("nova:open-ai")),
+                  )
+                }
+                className={itemClass}
+              >
+                <Sparkles className="size-4 shrink-0 text-cyan-400" />
+                <span>Ask Nova AI</span>
+              </Command.Item>
+
               <Command.Item
                 value="new post create upload photo video"
                 onSelect={() =>

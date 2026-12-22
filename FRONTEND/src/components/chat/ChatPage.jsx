@@ -4,6 +4,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { setSelectedUser, updateUserLastSeen, updateFollowing } from "@/redux/authSlice";
 import { useBackButtonClose } from "@/hooks/useBackButtonClose";
 import MentionAutocomplete, { useMentionAutocomplete } from "@/components/common/MentionAutocomplete";
+import NovaAiPanel, { NovaAiOrb } from "@/components/chat/NovaAiPanel";
 import {
   MessageCircle,
   Search,
@@ -189,6 +190,7 @@ const ChatPage = () => {
 
   const [textMessage, setTextMessage] = useState("");
   const [chatDrafts, setChatDrafts] = useState({});
+  const [novaAiOpen, setNovaAiOpen] = useState(false);
   const [replyingTo, setReplyingTo] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [sending, setSending] = useState(false);
@@ -765,6 +767,7 @@ const ChatPage = () => {
       if (isMobile) {
         if (!showContacts) {
           setShowContacts(true);
+          setNovaAiOpen(false);
           isConversationPushedRef.current = false;
         }
       }
@@ -775,10 +778,40 @@ const ChatPage = () => {
   }, [showContacts]);
 
   /* ---------- OPEN CONVERSATION (mobile-history-aware) ---------- */
+  const openNovaAi = useCallback(() => {
+    dispatch(setSelectedUser(null));
+    setNovaAiOpen(true);
+    const isMobile = window.innerWidth < 768;
+    if (isMobile) {
+      if (!isConversationPushedRef.current) {
+        window.history.pushState({ novaChatView: "nova-ai" }, "");
+        isConversationPushedRef.current = true;
+      }
+      setShowContacts(false);
+    }
+  }, [dispatch]);
+
+  const closeNovaAiOnMobile = useCallback(() => {
+    setNovaAiOpen(false);
+    setShowContacts(true);
+    if (window.innerWidth < 768 && isConversationPushedRef.current) {
+      isConversationPushedRef.current = false;
+      window.history.back();
+    }
+  }, []);
+
+  // Allow Command Palette `Ask Nova AI` to open the pinned thread inside /chat
+  useEffect(() => {
+    const handleOpenAi = () => openNovaAi();
+    window.addEventListener("nova:open-ai", handleOpenAi);
+    return () => window.removeEventListener("nova:open-ai", handleOpenAi);
+  }, [openNovaAi]);
+
   const openConversation = useCallback(
     (targetUser) => {
       if (!targetUser) return;
 
+      setNovaAiOpen(false);
       dispatch(setSelectedUser(targetUser));
       const isMobile = window.innerWidth < 768;
       if (isMobile) {
@@ -1695,6 +1728,54 @@ const ChatPage = () => {
               </div>
             )}
 
+          {/* Render pinned Nova AI row at top (Meta AI style) */}
+          {(!searchQuery.trim() || "nova ai assistant".includes(searchQuery.trim().toLowerCase())) &&
+            (collapsed ? (
+              <div className="relative flex items-center justify-center w-full py-1.5">
+                <button
+                  type="button"
+                  onClick={openNovaAi}
+                  className={`relative size-11 rounded-full transition-all cursor-pointer flex items-center justify-center active:scale-95 ${
+                    novaAiOpen
+                      ? "ring-2 ring-cyan-400 ring-offset-2 ring-offset-[var(--surface)] shadow-lg"
+                      : "hover:scale-105"
+                  }`}
+                  title="Nova AI Assistant"
+                  aria-label="Open Nova AI Assistant"
+                >
+                  <NovaAiOrb size="md" />
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={openNovaAi}
+                className={`nova-chat__contact w-full text-left mb-1 ${
+                  novaAiOpen ? "is-selected" : ""
+                }`}
+              >
+                <div className="relative shrink-0">
+                  <NovaAiOrb size="md" />
+                  <span className="absolute -bottom-0.5 -right-0.5 px-1 py-0 rounded-full bg-gradient-to-r from-indigo-500 to-cyan-500 text-[8px] font-extrabold text-white tracking-wider leading-tight ring-2 ring-[var(--surface)]">
+                    AI
+                  </span>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[13.5px] font-semibold text-[var(--foreground)] truncate flex items-center gap-1.5">
+                      Nova AI
+                    </span>
+                    <span className="text-[10px] font-semibold uppercase tracking-wide text-cyan-400 shrink-0">
+                      Pinned
+                    </span>
+                  </div>
+                  <p className="text-[11.5px] text-[var(--muted-foreground)] truncate mt-0.5">
+                    App help, captions, bios &amp; replies
+                  </p>
+                </div>
+              </button>
+            ))}
+
           {/* Render in collapsed mode vs expanded mode */}
           {collapsed ? (
             filteredUsers.map((u) => {
@@ -1889,7 +1970,13 @@ const ChatPage = () => {
       </aside>
 
       {/* ═══════════ CHAT AREA ═══════════ */}
-      {selectedUser ? (
+      {novaAiOpen ? (
+        <NovaAiPanel
+          user={user}
+          showWindow={!showContacts}
+          onBack={closeNovaAiOnMobile}
+        />
+      ) : selectedUser ? (
         <section
           className={`nova-chat__window ${!showContacts ? "is-visible" : ""}`}
         >

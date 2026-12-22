@@ -70,7 +70,7 @@ const ScrollToTopButton = () => {
       tabIndex={visible ? 0 : -1}
       className={`
         fixed right-4 md:right-6 z-40
-        bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] md:bottom-6
+        bottom-[calc(8.5rem+env(safe-area-inset-bottom,0px))] md:bottom-[5.5rem]
         size-11 rounded-full
         flex items-center justify-center
         bg-[var(--surface)]/90 backdrop-blur-xl

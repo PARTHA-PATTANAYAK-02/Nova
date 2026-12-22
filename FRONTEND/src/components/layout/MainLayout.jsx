@@ -4,6 +4,7 @@ import LeftSidebar from "@/components/layout/LeftSidebar";
 import MobileBottomNav from "@/components/layout/MobileBottomNav";
 import CommandPalette from "@/components/common/CommandPalette";
 import ScrollToTopButton from "@/components/common/ScrollToTopButton";
+import NovaAiWidget from "@/components/common/NovaAiWidget";
 
 const MainLayout = ({ children }) => {
   const { pathname } = useLocation();
@@ -30,6 +31,7 @@ const MainLayout = ({ children }) => {
 
       {!isChatPage && <MobileBottomNav />}
       <ScrollToTopButton />
+      <NovaAiWidget />
       <CommandPalette />
     </div>
   );

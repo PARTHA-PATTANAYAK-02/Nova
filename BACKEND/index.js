@@ -9,6 +9,7 @@ import postRoute from "./routes/post.route.js";
 import messageRoute from "./routes/message.route.js";
 import storyRoute from "./routes/story.route.js";
 import collectionRoute from "./routes/collection.route.js";
+import aiRoute from "./routes/ai.route.js";
 import { removeLegacyStoryTtlIndex, startStoryCleanup } from "./utils/storyCleanup.js";
 import { app, server } from "./socket/socket.js";
 
@@ -41,6 +42,7 @@ app.use("/api/v1/post", postRoute);
 app.use("/api/v1/message", messageRoute);
 app.use("/api/v1/story", storyRoute);
 app.use("/api/v1/collection", collectionRoute);
+app.use("/api/v1/ai", aiRoute);
 
 const startServer = async () => {
   const databaseConnected = await connectDB();
