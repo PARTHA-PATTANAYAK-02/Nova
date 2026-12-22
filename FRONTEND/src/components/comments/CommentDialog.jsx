@@ -18,6 +18,7 @@ import {
   XIcon,
 } from "@animateicons/react/lucide";
 import AnimatedIcon from "@/components/common/AnimatedIcon";
+import MentionAutocomplete, { useMentionAutocomplete } from "@/components/common/MentionAutocomplete";
 import { useDispatch, useSelector } from "react-redux";
 import Comment from "@/components/comments/Comment";
 import AiCommentSuggestions from "@/components/comments/AiCommentSuggestions";
@@ -88,6 +89,15 @@ const CommentDialog = ({ open, setOpen }) => {
   const mediaBurstTimeoutRef = useRef(null);
   const lastTapRef = useRef(0);
   const touchStartCoordsRef = useRef({ x: 0, y: 0 });
+  const commentInputRef = useRef(null);
+
+  const commentMention = useMentionAutocomplete({
+    value: text,
+    onChange: setText,
+    inputRef: commentInputRef,
+    allowHashtags: true,
+    disabled: !open,
+  });
   const sentinelRef = useRef(null);
 
   /* ─── RESET ON CLOSE ─── */
@@ -1183,17 +1193,27 @@ const CommentDialog = ({ open, setOpen }) => {
                       </button>
                     </div>
                   )}
-                  <div className="nova-comment-dialog__composer">
+                  <div className="nova-comment-dialog__composer relative">
+                    <MentionAutocomplete state={commentMention} placement="top" />
                     <Textarea
+                      ref={commentInputRef}
                       value={text}
-                      onChange={(e) => setText(e.target.value)}
+                      onChange={(e) => {
+                        const next = e.target.value;
+                        setText(next);
+                        commentMention.updateTriggerFromElement(e.target, next);
+                      }}
+                      onKeyDown={(e) => {
+                        commentMention.handleKeyDown(e);
+                      }}
+                      {...commentMention.bindHandlers}
                       placeholder={
                         replyingTo
                            ? `Reply to @${replyingTo.username}…`
                            : "Add a comment…"
                       }
                       rows={1}
-                      className="nova-flat-inputvnova-comment-dialog__textarea min-h-[42px] max-h-32 resize-none !rounded-2xl !border-0 !bg-transparent !shadow-none !ring-0 !px-1 focus-visible:!ring-0"
+                      className="nova-flat-input nova-comment-dialog__textarea min-h-[42px] max-h-32 resize-none !rounded-2xl !border-0 !bg-transparent !shadow-none !ring-0 !px-1 focus-visible:!ring-0"
                     />
                     <div className="flex items-center gap-1 shrink-0">
                       <AiCommentSuggestions

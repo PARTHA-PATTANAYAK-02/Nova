@@ -79,6 +79,7 @@ import {
 import AnimatedIcon from "@/components/common/AnimatedIcon";
 import SavedCollectionsSection from "@/components/profile/SavedCollectionsSection";
 import NovaQRCodeModal from "@/components/common/NovaQRCodeModal";
+import StoryCardModal from "@/components/feed/StoryCardModal";
 import {
   Dialog,
   DialogContent,
@@ -162,6 +163,7 @@ const Profile = () => {
     confirmText: "",
   });
   const [qrModalOpen, setQrModalOpen] = useState(false);
+  const [storyCardOpen, setStoryCardOpen] = useState(false);
 
   /* ═══ Highlights State ═══ */
   const [highlights, setHighlights] = useState([]);
@@ -594,6 +596,15 @@ const Profile = () => {
             <>
               <button
                 type="button"
+                onClick={() => setStoryCardOpen(true)}
+                className="nova-profile__hero-btn group"
+                title="Create Profile Story Card"
+                aria-label="Create Profile Story Card"
+              >
+                <Sparkles className="size-4 text-[var(--primary)] group-hover:scale-110 transition-transform" />
+              </button>
+              <button
+                type="button"
                 onClick={() => setQrModalOpen(true)}
                 className="nova-profile__hero-btn group"
                 title="Profile QR Code"
@@ -604,6 +615,15 @@ const Profile = () => {
             </>
           ) : (
             <>
+              <button
+                type="button"
+                onClick={() => setStoryCardOpen(true)}
+                className="nova-profile__hero-btn group"
+                title="Create Profile Story Card"
+                aria-label="Create Profile Story Card"
+              >
+                <Sparkles className="size-4 text-[var(--primary)] group-hover:scale-110 transition-transform" />
+              </button>
               <button
                 type="button"
                 onClick={() => setQrModalOpen(true)}
@@ -1837,6 +1857,14 @@ const Profile = () => {
         subtitle={`@${userProfile?.username || "user"} · Nova Profile`}
         avatar={userProfile?.profilePicture}
         type="profile"
+      />
+
+      {/* ══════════════ PROFILE STORY CARD MODAL ══════════════ */}
+      <StoryCardModal
+        isOpen={storyCardOpen}
+        onClose={() => setStoryCardOpen(false)}
+        profile={userProfile}
+        postUrl={`${window.location.origin}/profile/${userProfile?.username || userProfile?._id}`}
       />
     </div>
   );

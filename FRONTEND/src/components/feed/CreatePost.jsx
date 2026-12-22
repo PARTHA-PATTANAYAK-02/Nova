@@ -27,11 +27,13 @@ import {
 } from "lucide-react";
 import { TagIcon } from "@animateicons/react/lucide";
 import AnimatedIcon from "@/components/common/AnimatedIcon";
+import MentionAutocomplete, { useMentionAutocomplete } from "@/components/common/MentionAutocomplete";
 import { toast } from "sonner";
 import axios from "axios";
 import { useDispatch, useSelector } from "react-redux";
 import { setPosts } from "@/redux/postSlice";
 import { apiUrl } from "@/lib/api";
+import { clearPostDraft, getPostDraft, savePostDraft } from "@/lib/drafts";
 import { getDisplayName } from "@/lib/utils";
 
 const CAPTION_MAX = 500;
@@ -52,6 +54,7 @@ const CreatePost = ({ open, setOpen }) => {
   const [files, setFiles] = useState([]); // [{ id, file, url, isVideo, name }]
   const [activeIdx, setActiveIdx] = useState(0);
   const [caption, setCaption] = useState("");
+  const [draftRestored, setDraftRestored] = useState(false);
   const [loading, setLoading] = useState(false);
   const [dragging, setDragging] = useState(false);
 
@@ -82,6 +85,37 @@ const CreatePost = ({ open, setOpen }) => {
   const dispatch = useDispatch();
   const { user } = useSelector((s) => s.auth);
   const { posts } = useSelector((s) => s.post);
+  const captionInputRef = useRef(null);
+
+  const captionMention = useMentionAutocomplete({
+    value: caption,
+    onChange: (next) => setCaption(next.slice(0, CAPTION_MAX)),
+    inputRef: captionInputRef,
+    allowHashtags: true,
+    extraUsers: collaborators,
+    disabled: !open,
+  });
+
+  // Restore saved caption draft when CreatePost opens
+  useEffect(() => {
+    if (!open || !user?._id) return;
+    const saved = getPostDraft(user._id);
+    if (saved) {
+      setCaption(saved);
+      setDraftRestored(true);
+    } else {
+      setDraftRestored(false);
+    }
+  }, [open, user?._id]);
+
+  // Auto-save caption draft while typing (debounced)
+  useEffect(() => {
+    if (!open || !user?._id) return undefined;
+    const timer = setTimeout(() => {
+      savePostDraft(user._id, caption);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [open, user?._id, caption]);
 
   // Fetch suggested users for tagging when tag modal opens
   useEffect(() => {
@@ -344,9 +378,13 @@ const CreatePost = ({ open, setOpen }) => {
     }
   };
 
-  const resetForm = () => {
+  const resetForm = (clearSavedDraft = false) => {
     clearAllFiles();
     setCaption("");
+    setDraftRestored(false);
+    if (clearSavedDraft && user?._id) {
+      clearPostDraft(user._id);
+    }
     setLoading(false);
     setDragging(false);
     setAiPanelOpen(false);
@@ -361,10 +399,13 @@ const CreatePost = ({ open, setOpen }) => {
     setCollabSearchQuery("");
   };
 
-  const handleClose = () => {
+  const handleClose = (published = false) => {
     if (loading || generatingAi) return;
+    if (!published && user?._id) {
+      savePostDraft(user._id, caption);
+    }
     setOpen(false);
-    resetForm();
+    resetForm(published === true);
   };
 
   const handleGenerateAiCaption = async (toneOverride) => {
@@ -478,7 +519,7 @@ const CreatePost = ({ open, setOpen }) => {
           ? `Carousel post with ${files.length} items shared!`
           : "Post shared successfully!"
       );
-      handleClose();
+      handleClose(true);
     } catch (error) {
       console.error(error);
       toast.error(error.response?.data?.message || "Failed to share post.");
@@ -900,15 +941,33 @@ const CreatePost = ({ open, setOpen }) => {
                         <span>AI Magic</span>
                       </button>
                     </div>
-                    <span
-                      className={`text-[11px] tabular-nums ${
-                        caption.length > CAPTION_MAX - 50
-                          ? "text-[var(--danger)]"
-                          : "text-[var(--muted-foreground)]"
-                      }`}
-                    >
-                      {caption.length}/{CAPTION_MAX}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      {draftRestored && caption.trim().length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCaption("");
+                            setDraftRestored(false);
+                            clearPostDraft(user?._id);
+                            toast.success("Draft discarded");
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/12 text-emerald-500 border border-emerald-500/25 hover:bg-red-500/12 hover:text-red-400 hover:border-red-500/25 transition-colors cursor-pointer"
+                          title="Click to discard saved draft"
+                        >
+                          <span>Draft restored</span>
+                          <X size={10} />
+                        </button>
+                      )}
+                      <span
+                        className={`text-[11px] tabular-nums ${
+                          caption.length > CAPTION_MAX - 50
+                            ? "text-[var(--danger)]"
+                            : "text-[var(--muted-foreground)]"
+                        }`}
+                      >
+                        {caption.length}/{CAPTION_MAX}
+                      </span>
+                    </div>
                   </div>
 
                   {/* AI MAGIC PANEL */}
@@ -1003,13 +1062,25 @@ const CreatePost = ({ open, setOpen }) => {
                     </div>
                   )}
 
-                  <Textarea
-                    value={caption}
-                    onChange={(e) => setCaption(e.target.value.slice(0, CAPTION_MAX))}
-                    placeholder="Write a caption... (use #hashtags and @mentions)"
-                    rows={4}
-                    className="w-full rounded-2xl bg-[var(--surface-2)]/60 border border-[var(--border)] p-3 text-xs text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:border-[var(--primary)] resize-none"
-                  />
+                  <div className="relative">
+                    <MentionAutocomplete state={captionMention} placement="top" />
+                    <Textarea
+                      ref={captionInputRef}
+                      value={caption}
+                      onChange={(e) => {
+                        const next = e.target.value.slice(0, CAPTION_MAX);
+                        setCaption(next);
+                        captionMention.updateTriggerFromElement(e.target, next);
+                      }}
+                      onKeyDown={(e) => {
+                        captionMention.handleKeyDown(e);
+                      }}
+                      {...captionMention.bindHandlers}
+                      placeholder="Write a caption... (use #hashtags and @mentions)"
+                      rows={4}
+                      className="w-full rounded-2xl bg-[var(--surface-2)]/60 border border-[var(--border)] p-3 text-xs text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:border-[var(--primary)] resize-none"
+                    />
+                  </div>
                 </div>
 
                 {/* ── TAGGED PEOPLE SUMMARY ── */}

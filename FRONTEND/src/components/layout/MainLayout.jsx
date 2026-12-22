@@ -2,6 +2,8 @@ import React from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import LeftSidebar from "@/components/layout/LeftSidebar";
 import MobileBottomNav from "@/components/layout/MobileBottomNav";
+import CommandPalette from "@/components/common/CommandPalette";
+import ScrollToTopButton from "@/components/common/ScrollToTopButton";
 
 const MainLayout = ({ children }) => {
   const { pathname } = useLocation();
@@ -27,6 +29,8 @@ const MainLayout = ({ children }) => {
       </main>
 
       {!isChatPage && <MobileBottomNav />}
+      <ScrollToTopButton />
+      <CommandPalette />
     </div>
   );
 };

@@ -100,6 +100,14 @@ const LeftSidebar = () => {
     }
   }, [profileComp.isComplete]);
 
+  // Listen for Command Palette "Create New Post" action
+  useEffect(() => {
+    const handleOpenCreatePost = () => setOpen(true);
+    window.addEventListener("nova:open-create-post", handleOpenCreatePost);
+    return () =>
+      window.removeEventListener("nova:open-create-post", handleOpenCreatePost);
+  }, []);
+
   /* ---------- NOTIFICATIONS ---------- */
   const handleRemoveNotification = (notificationId) => {
     dispatch(dismissModalNotification(notificationId));
@@ -267,19 +275,33 @@ const LeftSidebar = () => {
         <div className="nvs2-aurora" aria-hidden="true" />
 
         {/* ── LOGO ─────────────────────────────── */}
-        <Link
-          to="/"
-          className="relative z-10 flex items-center justify-between px-5 h-16 shrink-0 group border-b border-[var(--border)]/40"
-        >
-          <div className="flex items-center gap-3">
+        <div className="relative z-10 flex items-center justify-between px-5 h-16 shrink-0 border-b border-[var(--border)]/40">
+          <Link to="/" className="flex items-center gap-3 group">
             <span className="nvs2-logo-orb shrink-0">
               <img src="/logo.gif" alt="Nova" className="nvs2-logo-img" />
             </span>
             <span className="text-grad font-display text-[23px] font-bold tracking-[-.02em] leading-none">
               ᑎOᐯᗩ
             </span>
-          </div>
-        </Link>
+          </Link>
+
+          <button
+            type="button"
+            onClick={() =>
+              window.dispatchEvent(new CustomEvent("nova:open-command-palette"))
+            }
+            title="Quick Jump (Ctrl + K)"
+            aria-label="Open command palette"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[var(--surface-2)]/80 hover:bg-[var(--surface-3)] border border-[var(--border)] text-[10px] font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-all active:scale-95 cursor-pointer"
+          >
+            <SearchIcon size={12} />
+            <span>
+              {typeof navigator !== "undefined" && /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent)
+                ? "⌘K"
+                : "Ctrl K"}
+            </span>
+          </button>
+        </div>
 
         {/* ── NAV (BALANCED VERTICAL DISTRIBUTION - NO CLIPPING) ──── */}
         <nav className="relative z-10 flex-1 flex flex-col justify-evenly px-3 py-2 min-h-0 select-none">

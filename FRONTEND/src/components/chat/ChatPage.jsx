@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { setSelectedUser, updateUserLastSeen, updateFollowing } from "@/redux/authSlice";
 import { useBackButtonClose } from "@/hooks/useBackButtonClose";
+import MentionAutocomplete, { useMentionAutocomplete } from "@/components/common/MentionAutocomplete";
 import {
   MessageCircle,
   Search,
@@ -70,6 +71,7 @@ import { ErrorState, LoadingState } from "@/components/common/RequestState";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { apiUrl } from "@/lib/api";
 import { playMessageSound } from "@/lib/sound";
+import { getChatDrafts, saveChatDraft } from "@/lib/drafts";
 import ChatUserMenu from "@/components/chat/ChatUserMenu";
 import {
   Popover,
@@ -186,6 +188,7 @@ const ChatPage = () => {
   const dispatch = useDispatch();
 
   const [textMessage, setTextMessage] = useState("");
+  const [chatDrafts, setChatDrafts] = useState({});
   const [replyingTo, setReplyingTo] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [sending, setSending] = useState(false);
@@ -396,6 +399,30 @@ const ChatPage = () => {
   const typingTimeoutRef = useRef(null);
   const messagesRef = useRef([]);
   const inputRef = useRef(null);
+
+  const chatMentionUsers = useMemo(() => {
+    if (!selectedUser) return [];
+    if (selectedUser.isGroup) {
+      return (selectedUser.participants || []).filter(
+        (p) => p && typeof p === "object" && p._id !== user?._id
+      );
+    }
+    return [selectedUser];
+  }, [selectedUser, user?._id]);
+
+  const chatMention = useMentionAutocomplete({
+    value: textMessage,
+    onChange: (next) => {
+      setTextMessage(next);
+      if (user?._id && selectedUser?._id) {
+        setChatDrafts(saveChatDraft(user._id, selectedUser._id, next));
+      }
+    },
+    inputRef,
+    allowHashtags: true,
+    extraUsers: chatMentionUsers,
+    disabled: !selectedUser,
+  });
 
   const isMobileRef = useRef(
     typeof window !== "undefined" && window.innerWidth < 768
@@ -1106,6 +1133,22 @@ const ChatPage = () => {
     cancelMediaModal,
   );
 
+  // Load saved per-chat drafts whenever logged-in user changes
+  useEffect(() => {
+    setChatDrafts(getChatDrafts(user?._id));
+  }, [user?._id]);
+
+  // Restore the active conversation's saved draft when switching chats
+  const activeChatDraftKey = selectedUser?._id?.toString() || "";
+  useEffect(() => {
+    if (!user?._id || !activeChatDraftKey) {
+      setTextMessage("");
+      return;
+    }
+    const drafts = getChatDrafts(user._id);
+    setTextMessage(drafts[activeChatDraftKey] || "");
+  }, [user?._id, activeChatDraftKey]);
+
   const sendMediaMessage = async () => {
     if (!selectedMediaFile || !selectedUser?._id || uploadingMedia) return;
 
@@ -1231,6 +1274,9 @@ const ChatPage = () => {
     playMessageSound();
 
     setTextMessage("");
+    if (user?._id && receiverId) {
+      setChatDrafts(saveChatDraft(user._id, receiverId, ""));
+    }
     setReplyingTo(null);
     inputRef.current?.focus();
 
@@ -1264,6 +1310,9 @@ const ChatPage = () => {
       messagesRef.current = updated;
       dispatch(setMessages(updated));
       setTextMessage(text);
+      if (user?._id && receiverId) {
+        setChatDrafts(saveChatDraft(user._id, receiverId, text));
+      }
       setReplyingTo(replyingTo || null);
       toast.error(getErrorMessage(error, "Unable to send your message."));
     } finally {
@@ -1275,6 +1324,10 @@ const ChatPage = () => {
   const messageChangeHandler = (event) => {
     const next = event.target.value;
     setTextMessage(next);
+    chatMention.updateTriggerFromElement(event.target, next);
+    if (user?._id && selectedUser?._id) {
+      setChatDrafts(saveChatDraft(user._id, selectedUser._id, next));
+    }
 
     const socket = getSocketInstance();
     if (!selectedUser || !socket) return;
@@ -1702,6 +1755,9 @@ const ChatPage = () => {
                 )
               ).filter((item) => (item?.userId || item?._id)?.toString() !== user?._id?.toString());
               const contactTypingText = formatTypingIndicator(contactTypingUsers, user?._id);
+              const draftText = !isSelected
+                ? (chatDrafts[u._id?.toString()] || "").trim()
+                : "";
 
               return (
                 <div
@@ -1761,16 +1817,27 @@ const ChatPage = () => {
                           }`}
                         >
                           {contactTypingText ||
-                            snippet ||
-                            (u.isGroup
-                              ? `${u.participants?.length || 0} members`
-                              : isOnline
-                              ? "Online"
-                              : (liveLastSeen[u?._id] || u?.lastSeen)
-                              ? formatLastSeen(liveLastSeen[u?._id] || u?.lastSeen)
-                              : u.hasConversation
-                              ? "Tap to chat"
-                              : "Following")}
+                            (draftText ? (
+                              <>
+                                <span className="text-emerald-500 font-semibold mr-1">
+                                  Draft:
+                                </span>
+                                <span className="text-[var(--foreground)]/80">
+                                  {draftText}
+                                </span>
+                              </>
+                            ) : (
+                              snippet ||
+                              (u.isGroup
+                                ? `${u.participants?.length || 0} members`
+                                : isOnline
+                                ? "Online"
+                                : (liveLastSeen[u?._id] || u?.lastSeen)
+                                ? formatLastSeen(liveLastSeen[u?._id] || u?.lastSeen)
+                                : u.hasConversation
+                                ? "Tap to chat"
+                                : "Following")
+                            ))}
                         </span>
 
                         {unreadCount > 0 && !isSelected && (
@@ -2414,7 +2481,8 @@ const ChatPage = () => {
                   <Paperclip className="size-4.5" strokeWidth={2.2} />
                 </button>
 
-                <div className="nova-chat__input-wrap">
+                <div className="nova-chat__input-wrap relative">
+                  <MentionAutocomplete state={chatMention} placement="top" />
                   <input
                     ref={inputRef}
                     type="text"
@@ -2426,8 +2494,10 @@ const ChatPage = () => {
                     value={textMessage}
                     disabled={isMessageDisabled}
                     onChange={messageChangeHandler}
+                    {...chatMention.bindHandlers}
                     placeholder={isMessageDisabled ? messageDisabledReason : "Write a message…"}
                     onKeyDown={(e) => {
+                      if (chatMention.handleKeyDown(e)) return;
                       if (e.key === "Enter" && !e.shiftKey) {
                         e.preventDefault();
                         if (isMessageDisabled) {

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import {
   User,
   Shield,
@@ -153,6 +153,7 @@ const SettingsPage = () => {
   const profileComp = getProfileCompletion(user);
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const routerLocation = useLocation();
 
   const tabIconRefs = useRef({});
   const logoutIconRef = useRef(null);
@@ -191,11 +192,20 @@ const SettingsPage = () => {
 
   const currentDevice = detectDevice();
 
-  // Active tab state (can be initialized from location.search or location.state?.tab)
+  // Active tab state synced with URL query (?tab=...) so Command Palette
+  // and deep links work even when already on /settings.
   const [activeTab, setActiveTab] = useState(() => {
     const searchParams = new URLSearchParams(window.location.search);
-    return searchParams.get("tab") || location.state?.tab || "profile";
+    return searchParams.get("tab") || routerLocation.state?.tab || "profile";
   });
+
+  useEffect(() => {
+    const searchParams = new URLSearchParams(routerLocation.search);
+    const tabParam = searchParams.get("tab") || routerLocation.state?.tab;
+    if (tabParam && TABS.some((t) => t.id === tabParam)) {
+      setActiveTab(tabParam);
+    }
+  }, [routerLocation.search, routerLocation.state?.tab]);
 
   /* ═══════════════════════════════════════════════
      TAB: TAGGED POSTS

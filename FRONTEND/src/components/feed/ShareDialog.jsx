@@ -24,9 +24,11 @@ import {
   Bookmark,
   Plus,
   QrCode,
+  Image as ImageIcon,
   X,
 } from "lucide-react";
 import NovaQRCodeModal from "@/components/common/NovaQRCodeModal";
+import StoryCardModal from "@/components/feed/StoryCardModal";
 import { apiUrl } from "@/lib/api";
 import { getDisplayName } from "@/lib/utils";
 import { playMessageSound } from "@/lib/sound";
@@ -40,6 +42,7 @@ const ShareDialog = ({ open, onOpenChange, post }) => {
   const [copied, setCopied] = useState(false);
   const [sharingToStory, setSharingToStory] = useState(false);
   const [qrModalOpen, setQrModalOpen] = useState(false);
+  const [storyCardOpen, setStoryCardOpen] = useState(false);
 
   // Story Customizer State
   const [isCustomizingStory, setIsCustomizingStory] = useState(false);
@@ -257,6 +260,32 @@ const ShareDialog = ({ open, onOpenChange, post }) => {
                 <div className="px-3.5 py-1.5 rounded-full bg-grad-btn text-white text-xs font-semibold shadow-sm flex items-center gap-1.5 shrink-0">
                   <span>Share</span>
                 </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenChange(false);
+                  setStoryCardOpen(true);
+                }}
+                className="mt-2 w-full flex items-center justify-between px-3 py-2.5 rounded-2xl bg-[var(--surface-2)]/70 border border-[var(--border)]/70 hover:border-[var(--primary)]/50 text-[var(--foreground)] active:scale-[0.99] transition-all cursor-pointer group"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="size-9 rounded-xl bg-[var(--primary)]/15 border border-[var(--primary)]/25 flex items-center justify-center shrink-0">
+                    <ImageIcon className="size-4 text-[var(--primary)] group-hover:scale-110 transition-transform" />
+                  </div>
+                  <div className="text-left min-w-0">
+                    <p className="text-xs sm:text-[13px] font-semibold text-[var(--foreground)] truncate">
+                      Create Story Card (9:16 PNG)
+                    </p>
+                    <p className="text-[11px] text-[var(--muted-foreground)] truncate">
+                      Theme-matched card for WhatsApp &amp; IG Status
+                    </p>
+                  </div>
+                </div>
+                <span className="px-2.5 py-1 rounded-full bg-[var(--primary)]/15 text-[var(--primary)] text-[10.5px] font-semibold shrink-0">
+                  Create
+                </span>
               </button>
             </div>
 
@@ -699,6 +728,13 @@ const ShareDialog = ({ open, onOpenChange, post }) => {
       subtitle="Scan to view post"
       avatar={post?.author?.profilePicture}
       type="post"
+    />
+
+    <StoryCardModal
+      isOpen={storyCardOpen}
+      onClose={() => setStoryCardOpen(false)}
+      post={post}
+      postUrl={postUrl}
     />
   </>
   );

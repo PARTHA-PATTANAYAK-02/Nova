@@ -5,7 +5,7 @@ import StoriesBar from "@/components/feed/StoriesBar";
 import Posts from "@/components/feed/Posts";
 import MobileSuggested from "@/components/users/MobileSuggested";
 import { getDisplayName } from "@/lib/utils";
-import { ArrowDown, Loader2, RefreshCw, Settings } from "lucide-react";
+import { ArrowDown, Loader2, RefreshCw, Search, Settings } from "lucide-react";
 import { playCommentSound } from "@/lib/sound";
 
 /* time-based greeting */
@@ -188,13 +188,26 @@ const Feed = ({ requestState }) => {
           </span>
         </Link>
 
-        <Link
-          to="/settings"
-          className="relative size-9 rounded-full bg-[var(--surface)]/80 backdrop-blur-xl border border-[var(--border)]/70 flex items-center justify-center text-[var(--foreground)]/80 hover:text-[var(--primary)] active:scale-95 transition-all shadow-sm outline-none"
-          aria-label="Settings"
-        >
-          <Settings className="size-4.5" strokeWidth={1.9} />
-        </Link>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() =>
+              window.dispatchEvent(new CustomEvent("nova:open-command-palette"))
+            }
+            className="relative size-9 rounded-full bg-[var(--surface)]/80 backdrop-blur-xl border border-[var(--border)]/70 flex items-center justify-center text-[var(--foreground)]/80 hover:text-[var(--primary)] active:scale-95 transition-all shadow-sm outline-none cursor-pointer"
+            aria-label="Quick search and commands"
+          >
+            <Search className="size-[18px]" strokeWidth={1.9} />
+          </button>
+
+          <Link
+            to="/settings"
+            className="relative size-9 rounded-full bg-[var(--surface)]/80 backdrop-blur-xl border border-[var(--border)]/70 flex items-center justify-center text-[var(--foreground)]/80 hover:text-[var(--primary)] active:scale-95 transition-all shadow-sm outline-none"
+            aria-label="Settings"
+          >
+            <Settings className="size-4.5" strokeWidth={1.9} />
+          </Link>
+        </div>
       </div>
 
       <StoriesBar />
