@@ -70,13 +70,6 @@ const GroupInfoDrawer = ({
     return adminIds.includes(myId) || creatorId === myId;
   }, [group, currentUser]);
 
-  const isCreator = useMemo(() => {
-    if (!group || !currentUser) return false;
-    const myId = currentUser._id?.toString();
-    const creatorId = (group.creator?._id || group.creator)?.toString();
-    return creatorId === myId;
-  }, [group, currentUser]);
-
   // Sync edits when group changes
   React.useEffect(() => {
     if (group) {

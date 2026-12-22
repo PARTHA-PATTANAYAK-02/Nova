@@ -388,13 +388,16 @@ export const deleteAccount = async (req, res) => {
 export const login = async (req, res) => {
   try {
     const { email, password } = req.body;
-    if (!email || !password) {
+    const normalizedEmail = normalizeEmail(email);
+
+    if (!normalizedEmail || !password) {
       return res.status(401).json({
         message: "Something is missing, please check!",
         success: false,
       });
     }
-    let user = await User.findOne({ email });
+
+    let user = await User.findOne({ email: normalizedEmail });
     if (!user) {
       return res.status(401).json({
         message: "Incorrect email or password",

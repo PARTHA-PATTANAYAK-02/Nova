@@ -47,6 +47,7 @@ import {
   SparklesIcon,
   MessageCircleIcon,
 } from "@animateicons/react/lucide";
+// eslint-disable-next-line no-unused-vars -- used in JSX as <motion.*>
 import { motion, AnimatePresence } from "framer-motion";
 import Messages from "@/components/chat/Messages";
 import CreateGroupModal from "@/components/chat/CreateGroupModal";
@@ -1980,11 +1981,7 @@ const ChatPage = () => {
                             : onlineUsers.includes(selectedUser?._id)
                             ? "Online"
                             : formatLastSeen(
-                                liveLastSeen[selectedUser?._id] ||
-                                  selectedUser?.lastSeen ||
-                                  conversationUsers.find(
-                                    (c) => c._id === selectedUser?._id
-                                  )?.lastSeen
+                                liveLastSeen[selectedUser?._id] || selectedUser?.lastSeen
                               )}
                         </span>
                       </span>

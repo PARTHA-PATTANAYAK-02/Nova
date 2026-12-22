@@ -98,7 +98,9 @@ const Post = ({ post }) => {
     try {
       const saved = localStorage.getItem("nova_video_muted");
       if (saved === "false") return 1;
-    } catch {}
+    } catch {
+      // Ignore localStorage access failures in restricted browsers.
+    }
     return 0; // Default muted like Instagram to guarantee instant browser autoplay on first load
   });
   const [controlsVisible, setControlsVisible] = useState(true);
@@ -271,7 +273,9 @@ const Post = ({ post }) => {
     }
     try {
       localStorage.setItem("nova_video_muted", videoVolume === 0 ? "true" : "false");
-    } catch {}
+    } catch {
+      // Ignore browser storage errors for a non-critical preference.
+    }
   }, [videoVolume]);
 
   useEffect(() => {

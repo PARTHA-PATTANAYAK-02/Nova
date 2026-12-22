@@ -5,8 +5,7 @@ import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import { io } from "socket.io-client";
 import { useDispatch, useSelector } from "react-redux";
 import { setSocketConnected, setSocketInstance } from "./redux/socketSlice";
-import { setAuthUser, setSelectedUser, updateUserLastSeen, updateUserPrivacy } from "./redux/authSlice";
-import { toast } from "sonner";
+import { setAuthUser, updateUserLastSeen, updateUserPrivacy } from "./redux/authSlice";
 import { appendMessage, setOnlineUsers, deleteMessageForEveryone, deleteMessageForMe, clearAllMessages } from "./redux/chatSlice";
 import {
   removeNotification,
@@ -19,7 +18,6 @@ import { appendPost, removePost, setSelectedPost, updatePost } from "./redux/pos
 import ProtectedRoutes from "@/components/common/ProtectedRoutes";
 import { API_BASE_URL, apiUrl } from "./lib/api";
 import { playMessageSound, playReactionSound } from "./lib/sound";
-import { getDisplayName } from "./lib/utils";
 import NetworkStatusBanner from "@/components/common/NetworkStatusBanner";
 
 // Code-split route components for optimized bundle size & fast initial paint
