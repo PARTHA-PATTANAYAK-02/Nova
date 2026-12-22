@@ -526,7 +526,7 @@ function App() {
   }, [user, dispatch]);
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-dvh">
       <NetworkStatusBanner />
       <PwaManager />
       <RouterProvider router={browserRouter} />

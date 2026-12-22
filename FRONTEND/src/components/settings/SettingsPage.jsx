@@ -853,7 +853,7 @@ const SettingsPage = () => {
     : "";
 
   return (
-    <div className="min-h-screen pb-24 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto pt-4 select-none">
+    <div className="min-h-dvh pb-24 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto pt-4 select-none">
       {/* ═══════════ TOP HEADER ═══════════ */}
       <div className="flex items-center justify-between mb-6 pb-4 border-b border-[var(--border)]">
         <div>

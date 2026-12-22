@@ -56,7 +56,7 @@ const HashtagExplorePage = () => {
   const cleanTag = decodeURIComponent(tag || "").replace(/^#/, "");
 
   return (
-    <div className="min-h-screen pb-20 select-none">
+    <div className="min-h-dvh pb-20 select-none">
       {/* ═══ Header ═══ */}
       <div className="sticky top-0 z-30 bg-[#090b14]/80 backdrop-blur-xl border-b border-white/10 px-4 sm:px-8 py-4">
         <div className="max-w-5xl mx-auto flex items-center justify-between">

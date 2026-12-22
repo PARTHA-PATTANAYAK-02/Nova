@@ -167,7 +167,7 @@ const NetworkStatusBanner = () => {
     <div
       role="status"
       aria-live="polite"
-      className="fixed top-3 left-1/2 -translate-x-1/2 z-[9999] pointer-events-auto transition-all duration-300 ease-out px-4 w-full max-w-md animate-in fade-in slide-in-from-top-4"
+      className="fixed top-3 left-1/2 -translate-x-1/2 z-[11000] pointer-events-auto transition-all duration-300 ease-out px-4 w-full max-w-md animate-in fade-in slide-in-from-top-4"
     >
       <div
         className={`flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl shadow-xl backdrop-blur-xl border transition-all ${

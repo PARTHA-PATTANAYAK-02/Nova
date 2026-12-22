@@ -2,6 +2,7 @@ import React, { useEffect, useState, useRef, useCallback, useMemo } from "react"
 import { useDispatch, useSelector } from "react-redux";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { setSelectedUser, updateUserLastSeen, updateFollowing } from "@/redux/authSlice";
+import { useBackButtonClose } from "@/hooks/useBackButtonClose";
 import {
   MessageCircle,
   Search,
@@ -1099,6 +1100,11 @@ const ChatPage = () => {
     setMediaCaption("");
     setUploadingMedia(false);
   };
+
+  useBackButtonClose(
+    Boolean(selectedMediaFile && mediaPreviewUrl),
+    cancelMediaModal,
+  );
 
   const sendMediaMessage = async () => {
     if (!selectedMediaFile || !selectedUser?._id || uploadingMedia) return;

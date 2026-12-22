@@ -38,7 +38,7 @@ const WelcomeScreen = ({ greeting, duration = DEFAULT_WELCOME_MS }) => {
     greeting || `Welcome back, ${user?.fullName?.trim() || "friend"}`;
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-dvh">
       <MainLayout>
         <Home />
       </MainLayout>

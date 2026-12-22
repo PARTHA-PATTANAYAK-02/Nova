@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useBackButtonClose } from "@/hooks/useBackButtonClose";
 import {
   Check,
   CheckCheck,
@@ -447,6 +448,8 @@ const ReactionDetailsModal = ({
     setSelectedTab(initialEmoji || "ALL");
   }, [initialEmoji, isOpen]);
 
+  useBackButtonClose(Boolean(isOpen && message), onClose);
+
   if (!isOpen || !message) return null;
 
   const reactions = message.reactions || [];
@@ -478,21 +481,21 @@ const ReactionDetailsModal = ({
         className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity cursor-pointer"
         onClick={onClose}
       />
-      <div className="relative w-full sm:max-w-md bg-[#0d0e17] border border-white/15 rounded-t-3xl sm:rounded-3xl shadow-[0_25px_60px_rgba(0,0,0,0.95)] z-10 overflow-hidden flex flex-col max-h-[80vh] sm:max-h-[520px] animate-in slide-in-from-bottom-6 sm:zoom-in-95 duration-200">
+      <div className="relative w-full sm:max-w-md bg-[var(--surface)] border border-[var(--border)] rounded-t-3xl sm:rounded-3xl shadow-2xl z-10 overflow-hidden flex flex-col max-h-[80dvh] sm:max-h-[520px] animate-in slide-in-from-bottom-6 sm:zoom-in-95 duration-200">
         {/* Header */}
-        <div className="flex items-center justify-between px-5 pt-4 pb-2 border-b border-white/10">
-          <h3 className="text-sm font-semibold text-white/90">Reactions</h3>
+        <div className="flex items-center justify-between px-5 pt-4 pb-2 border-b border-[var(--border)]">
+          <h3 className="text-sm font-semibold text-[var(--foreground)]">Reactions</h3>
           <button
             type="button"
             onClick={onClose}
-            className="size-8 rounded-full flex items-center justify-center text-white/60 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            className="size-8 rounded-full flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
           >
             <X className="size-4" />
           </button>
         </div>
 
         {/* Tab Pills */}
-        <div className="flex items-center gap-1.5 px-4 py-2.5 overflow-x-auto no-scrollbar border-b border-white/10 bg-white/[0.02]">
+        <div className="flex items-center gap-1.5 px-4 py-2.5 overflow-x-auto no-scrollbar border-b border-[var(--border)] bg-[var(--surface-2)]/50">
           {tabs.map((tab) => (
             <button
               key={tab.key}
@@ -501,7 +504,7 @@ const ReactionDetailsModal = ({
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-all shrink-0 cursor-pointer ${
                 selectedTab === tab.key
                   ? "bg-[var(--primary)] text-white shadow-md shadow-[var(--primary)]/30 font-semibold"
-                  : "bg-white/5 text-white/70 hover:bg-white/10 hover:text-white"
+                  : "bg-[var(--surface-2)] text-[var(--muted-foreground)] hover:bg-[var(--surface-3)] hover:text-[var(--foreground)]"
               }`}
             >
               {tab.emoji && <span className="text-sm">{tab.emoji}</span>}
@@ -511,7 +514,7 @@ const ReactionDetailsModal = ({
         </div>
 
         {/* Reactions List */}
-        <div className="flex-1 overflow-y-auto px-3 py-2 divide-y divide-white/[0.06]">
+        <div className="flex-1 overflow-y-auto px-3 py-2 divide-y divide-[var(--border)]/50">
           {displayedReactions.map((r, idx) => {
             const uid = (r.userId?._id || r.userId)?.toString();
             const isMe = isSameUser(uid, currentUser?._id);
@@ -528,10 +531,10 @@ const ReactionDetailsModal = ({
             return (
               <div
                 key={idx}
-                className="flex items-center justify-between py-2.5 px-2 hover:bg-white/[0.04] rounded-xl transition-colors"
+                className="flex items-center justify-between py-2.5 px-2 hover:bg-[var(--surface-2)] rounded-xl transition-colors"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="size-9 rounded-full overflow-hidden bg-white/10 ring-1 ring-white/15 shrink-0 flex items-center justify-center text-xs font-bold text-white">
+                  <div className="size-9 rounded-full overflow-hidden bg-[var(--surface-2)] ring-1 ring-[var(--border)] shrink-0 flex items-center justify-center text-xs font-bold text-[var(--foreground)]">
                     {avatar ? (
                       <img
                         src={avatar}
@@ -543,7 +546,7 @@ const ReactionDetailsModal = ({
                     )}
                   </div>
                   <div className="flex flex-col min-w-0">
-                    <span className="text-xs sm:text-sm font-semibold text-white/90 truncate">
+                    <span className="text-xs sm:text-sm font-semibold text-[var(--foreground)] truncate">
                       {name}
                     </span>
                     {isMe ? (
@@ -559,7 +562,7 @@ const ReactionDetailsModal = ({
                       </button>
                     ) : (
                       username && (
-                        <span className="text-[11px] text-white/45 truncate">
+                        <span className="text-[11px] text-[var(--muted-foreground)] truncate">
                           {username}
                         </span>
                       )
@@ -755,7 +758,7 @@ const WhatsAppMessagePopover = ({
           top: `${pos.top}px`,
           ...(pos.right !== undefined ? { right: `${pos.right}px` } : {}),
           ...(pos.left !== undefined ? { left: `${pos.left}px` } : {}),
-          maxHeight: "calc(100vh - 24px)",
+          maxHeight: "calc(100dvh - 24px)",
           maxWidth: "calc(100vw - 24px)",
           visibility: pos.ready ? "visible" : "hidden",
           "--popover-origin": isMine
@@ -1040,6 +1043,11 @@ const Messages = ({
   
   const [deletingMessage, setDeletingMessage] = useState(false);
   const [lightboxMedia, setLightboxMedia] = useState(null);
+
+  useBackButtonClose(Boolean(lightboxMedia), () => setLightboxMedia(null));
+  useBackButtonClose(Boolean(deleteTargetMessage), () => {
+    if (!deletingMessage) setDeleteTargetMessage(null);
+  });
   const [showScrollBottom, setShowScrollBottom] = useState(false);
   const [unreadWhileScrolled, setUnreadWhileScrolled] = useState(0);
 
@@ -2400,18 +2408,18 @@ const Messages = ({
           }}
         >
           <div
-            className="w-full max-w-sm rounded-2xl bg-[#1c1c1e] border border-white/10 p-5 shadow-2xl space-y-4 animate-in zoom-in-95 duration-150"
+            className="w-full max-w-sm rounded-2xl bg-[var(--surface)] border border-[var(--border)] p-5 shadow-2xl space-y-4 animate-in zoom-in-95 duration-150"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center gap-3">
-              <div className="flex size-10 items-center justify-center rounded-full bg-red-500/15 text-red-400 shrink-0">
+              <div className="flex size-10 items-center justify-center rounded-full bg-red-500/15 text-red-500 shrink-0">
                 <Trash2 className="size-5" />
               </div>
               <div className="min-w-0">
-                <h3 className="text-base font-semibold text-white">
+                <h3 className="text-base font-semibold text-[var(--foreground)]">
                   Delete message?
                 </h3>
-                <p className="text-xs text-white/60 mt-0.5">
+                <p className="text-xs text-[var(--muted-foreground)] mt-0.5">
                   {isSameUser(deleteTargetMessage.senderId, user?._id)
                     ? "Delete for everyone will replace it with a deleted message notice for both of you."
                     : "Delete for me will remove this message from your chat."}
@@ -2434,7 +2442,7 @@ const Messages = ({
                 type="button"
                 disabled={deletingMessage}
                 onClick={() => handleDeleteMessage("me")}
-                className="w-full rounded-xl bg-white/10 hover:bg-white/15 py-2.5 text-xs font-semibold text-white/90 transition-colors cursor-pointer active:scale-98"
+                className="w-full rounded-xl bg-[var(--surface-2)] hover:bg-[var(--surface-3)] py-2.5 text-xs font-semibold text-[var(--foreground)] transition-colors cursor-pointer active:scale-98"
               >
                 Delete for me
               </button>
@@ -2442,7 +2450,7 @@ const Messages = ({
                 type="button"
                 disabled={deletingMessage}
                 onClick={() => setDeleteTargetMessage(null)}
-                className="w-full rounded-xl py-2 text-xs font-medium text-white/60 hover:text-white transition-colors cursor-pointer"
+                className="w-full rounded-xl py-2 text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors cursor-pointer"
               >
                 Cancel
               </button>

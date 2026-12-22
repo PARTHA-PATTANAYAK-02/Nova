@@ -35,6 +35,7 @@ import {
   updateCollectionInList,
 } from "@/redux/authSlice";
 import SaveToCollectionModal from "@/components/feed/SaveToCollectionModal";
+import { useBackButtonClose } from "@/hooks/useBackButtonClose";
 
 const SavedCollectionsSection = ({
   allBookmarks = [],
@@ -55,6 +56,9 @@ const SavedCollectionsSection = ({
 
   // Rename Modal State
   const [renamingCol, setRenamingCol] = useState(null);
+
+  useBackButtonClose(Boolean(showCreateModal), () => setShowCreateModal(false));
+  useBackButtonClose(Boolean(renamingCol), () => setRenamingCol(null));
   const [renameValue, setRenameValue] = useState("");
 
   // Post targeted for SaveToCollectionModal from profile grid
@@ -558,12 +562,12 @@ const SavedCollectionsSection = ({
           onClick={() => setShowCreateModal(false)}
         >
           <div
-            className="w-full max-w-sm rounded-3xl bg-[#111425] border border-white/10 p-5 shadow-2xl space-y-4 animate-in zoom-in-95 duration-150"
+            className="w-full max-w-sm rounded-3xl bg-[var(--surface)] border border-[var(--border)] p-5 shadow-2xl space-y-4 animate-in zoom-in-95 duration-150"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center gap-2 pb-2 border-b border-white/10">
+            <div className="flex items-center gap-2 pb-2 border-b border-[var(--border)]">
               <AnimatedIcon icon={FolderPlusIcon} size={20} className="text-indigo-400" />
-              <h3 className="text-sm font-bold text-white">New Collection</h3>
+              <h3 className="text-sm font-bold text-[var(--foreground)]">New Collection</h3>
             </div>
 
             <form onSubmit={handleCreateCollection} className="space-y-3">
@@ -574,14 +578,14 @@ const SavedCollectionsSection = ({
                 value={newColName}
                 onChange={(e) => setNewColName(e.target.value)}
                 placeholder="Collection name (e.g. Gym, Travel, Tech)"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white/10 border border-white/15 text-xs text-white placeholder-white/40 outline-none focus:border-indigo-500"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-xs text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none focus:border-indigo-500"
               />
 
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setShowCreateModal(false)}
-                  className="px-3.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs text-white/70 transition-colors"
+                  className="px-3.5 py-1.5 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--surface-3)] text-xs text-[var(--muted-foreground)] transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -606,12 +610,12 @@ const SavedCollectionsSection = ({
           onClick={() => setRenamingCol(null)}
         >
           <div
-            className="w-full max-w-sm rounded-3xl bg-[#111425] border border-white/10 p-5 shadow-2xl space-y-4 animate-in zoom-in-95 duration-150"
+            className="w-full max-w-sm rounded-3xl bg-[var(--surface)] border border-[var(--border)] p-5 shadow-2xl space-y-4 animate-in zoom-in-95 duration-150"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center gap-2 pb-2 border-b border-white/10">
+            <div className="flex items-center gap-2 pb-2 border-b border-[var(--border)]">
               <AnimatedIcon icon={PencilIcon} size={16} className="text-indigo-400" />
-              <h3 className="text-sm font-bold text-white">Rename Collection</h3>
+              <h3 className="text-sm font-bold text-[var(--foreground)]">Rename Collection</h3>
             </div>
 
             <form onSubmit={handleRenameCollection} className="space-y-3">
@@ -621,14 +625,14 @@ const SavedCollectionsSection = ({
                 maxLength={50}
                 value={renameValue}
                 onChange={(e) => setRenameValue(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white/10 border border-white/15 text-xs text-white outline-none focus:border-indigo-500"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-xs text-[var(--foreground)] outline-none focus:border-indigo-500"
               />
 
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setRenamingCol(null)}
-                  className="px-3.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs text-white/70 transition-colors"
+                  className="px-3.5 py-1.5 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--surface-3)] text-xs text-[var(--muted-foreground)] transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>

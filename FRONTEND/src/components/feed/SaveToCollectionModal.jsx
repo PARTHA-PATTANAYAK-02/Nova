@@ -20,6 +20,7 @@ import {
   updateCollectionInList,
   updateBookmarks,
 } from "@/redux/authSlice";
+import { useBackButtonClose } from "@/hooks/useBackButtonClose";
 
 const SaveToCollectionModal = ({ isOpen, onClose, post, onSaved, onUnsaved }) => {
   const dispatch = useDispatch();
@@ -28,6 +29,8 @@ const SaveToCollectionModal = ({ isOpen, onClose, post, onSaved, onUnsaved }) =>
   const [loading, setLoading] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
   const [newCollectionName, setNewCollectionName] = useState("");
+
+  useBackButtonClose(Boolean(isOpen), onClose);
   const [creating, setCreating] = useState(false);
   const [togglingId, setTogglingId] = useState(null);
   const [unsaving, setUnsaving] = useState(false);
@@ -169,52 +172,52 @@ const SaveToCollectionModal = ({ isOpen, onClose, post, onSaved, onUnsaved }) =>
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-sm rounded-3xl bg-[#0f1222] border border-white/10 p-5 shadow-2xl flex flex-col space-y-4 animate-in zoom-in-95 duration-200"
+        className="relative w-full max-w-sm rounded-3xl bg-[var(--surface)] border border-[var(--border)] p-5 shadow-2xl flex flex-col space-y-4 animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-white/10">
+        <div className="flex items-center justify-between pb-3 border-b border-[var(--border)]">
           <div className="flex items-center gap-2">
             <div className="size-8 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400">
               <Bookmark className="size-4 fill-indigo-400" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-white">Save to Collection</h3>
-              <p className="text-[11px] text-white/50">Organize your saved posts</p>
+              <h3 className="text-sm font-bold text-[var(--foreground)]">Save to Collection</h3>
+              <p className="text-[11px] text-[var(--muted-foreground)]">Organize your saved posts</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-full text-white/50 hover:text-white hover:bg-white/10 transition-colors"
+            className="p-1.5 rounded-full text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
           >
             <X className="size-4" />
           </button>
         </div>
 
         {/* Default All Saved Status Banner */}
-        <div className="flex items-center justify-between p-3 rounded-2xl bg-indigo-600/15 border border-indigo-500/30">
+        <div className="flex items-center justify-between p-3 rounded-2xl bg-indigo-500/12 border border-indigo-500/25">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="size-7 rounded-lg bg-indigo-500/20 flex items-center justify-center text-indigo-400 shrink-0">
               <BookmarkCheck className="size-4" />
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-semibold text-white truncate">
+              <p className="text-xs font-semibold text-[var(--foreground)] truncate">
                 Saved to All Posts
               </p>
-              <p className="text-[10px] text-white/50">
+              <p className="text-[10px] text-[var(--muted-foreground)]">
                 Visible in your profile Saved tab
               </p>
             </div>
           </div>
-          <span className="text-[10px] font-bold text-emerald-400 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20">
+          <span className="text-[10px] font-bold text-emerald-500 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20">
             Saved
           </span>
         </div>
 
         {/* Collections Header */}
         <div className="flex items-center justify-between px-1 pt-1">
-          <span className="text-[11px] font-semibold text-white/60 uppercase tracking-wider">
+          <span className="text-[11px] font-semibold text-[var(--muted-foreground)] uppercase tracking-wider">
             Your Collections ({collections.length})
           </span>
         </div>
@@ -222,15 +225,15 @@ const SaveToCollectionModal = ({ isOpen, onClose, post, onSaved, onUnsaved }) =>
         {/* Collections List */}
         <div className="max-h-56 overflow-y-auto space-y-1.5 pr-1">
           {loading && collections.length === 0 ? (
-            <div className="flex items-center justify-center py-8 text-white/50 gap-2">
+            <div className="flex items-center justify-center py-8 text-[var(--muted-foreground)] gap-2">
               <Loader2 className="size-4 animate-spin text-indigo-400" />
               <span className="text-xs">Loading collections…</span>
             </div>
           ) : collections.length === 0 && !showCreate ? (
-            <div className="py-6 text-center text-xs text-white/50">
-              <Folder className="size-8 mx-auto mb-2 opacity-30 text-indigo-400" />
+            <div className="py-6 text-center text-xs text-[var(--muted-foreground)]">
+              <Folder className="size-8 mx-auto mb-2 opacity-40 text-indigo-400" />
               <p>No custom collections yet.</p>
-              <p className="text-[11px] text-white/40 mt-0.5">
+              <p className="text-[11px] opacity-80 mt-0.5">
                 Create folders like "Gym", "Quotes", "Tech", or "Design"!
               </p>
             </div>
@@ -249,12 +252,12 @@ const SaveToCollectionModal = ({ isOpen, onClose, post, onSaved, onUnsaved }) =>
                   disabled={isToggling}
                   className={`w-full flex items-center justify-between p-2.5 rounded-2xl transition-all cursor-pointer ${
                     isSaved
-                      ? "bg-indigo-600/25 border border-indigo-500/40 text-white"
-                      : "bg-white/5 hover:bg-white/10 border border-white/5 text-white/80"
+                      ? "bg-indigo-500/18 border border-indigo-500/35 text-[var(--foreground)]"
+                      : "bg-[var(--surface-2)] hover:bg-[var(--surface-3)] border border-[var(--border)] text-[var(--foreground)]"
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="size-9 rounded-xl overflow-hidden bg-black/40 border border-white/10 shrink-0 flex items-center justify-center">
+                    <div className="size-9 rounded-xl overflow-hidden bg-[var(--surface-3)] border border-[var(--border)] shrink-0 flex items-center justify-center">
                       {col.coverImage ? (
                         <img
                           src={col.coverImage}
@@ -262,14 +265,14 @@ const SaveToCollectionModal = ({ isOpen, onClose, post, onSaved, onUnsaved }) =>
                           className="size-full object-cover"
                         />
                       ) : (
-                        <Folder className="size-4 text-white/40" />
+                        <Folder className="size-4 text-[var(--muted-foreground)]" />
                       )}
                     </div>
                     <div className="text-left min-w-0">
-                      <p className="text-xs font-semibold truncate text-white">
+                      <p className="text-xs font-semibold truncate text-[var(--foreground)]">
                         {col.name}
                       </p>
-                      <p className="text-[10px] text-white/50">
+                      <p className="text-[10px] text-[var(--muted-foreground)]">
                         {col.posts?.length || 0} {col.posts?.length === 1 ? "post" : "posts"}
                       </p>
                     </div>
@@ -279,11 +282,11 @@ const SaveToCollectionModal = ({ isOpen, onClose, post, onSaved, onUnsaved }) =>
                     className={`size-6 rounded-full flex items-center justify-center border transition-all ${
                       isSaved
                         ? "bg-indigo-600 border-indigo-500 text-white shadow-sm"
-                        : "border-white/20 text-transparent"
+                        : "border-[var(--border)] text-transparent"
                     }`}
                   >
                     {isToggling ? (
-                      <Loader2 className="size-3 animate-spin text-white" />
+                      <Loader2 className="size-3 animate-spin text-[var(--foreground)]" />
                     ) : (
                       <Check className="size-3.5 stroke-[2.5]" />
                     )}
@@ -296,7 +299,7 @@ const SaveToCollectionModal = ({ isOpen, onClose, post, onSaved, onUnsaved }) =>
 
         {/* Inline Create Collection */}
         {showCreate ? (
-          <form onSubmit={handleCreateCollection} className="space-y-2 pt-2 border-t border-white/10">
+          <form onSubmit={handleCreateCollection} className="space-y-2 pt-2 border-t border-[var(--border)]">
             <input
               type="text"
               autoFocus
@@ -304,7 +307,7 @@ const SaveToCollectionModal = ({ isOpen, onClose, post, onSaved, onUnsaved }) =>
               value={newCollectionName}
               onChange={(e) => setNewCollectionName(e.target.value)}
               placeholder="e.g. Gym, Tech, Quotes, Travel"
-              className="w-full px-3.5 py-2 rounded-xl bg-white/10 border border-white/15 text-xs text-white placeholder-white/40 outline-none focus:border-indigo-500"
+              className="w-full px-3.5 py-2 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-xs text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none focus:border-indigo-500"
             />
             <div className="flex items-center gap-2">
               <button
@@ -321,7 +324,7 @@ const SaveToCollectionModal = ({ isOpen, onClose, post, onSaved, onUnsaved }) =>
                   setShowCreate(false);
                   setNewCollectionName("");
                 }}
-                className="py-2 px-3 rounded-xl bg-white/5 hover:bg-white/10 text-xs text-white/70 transition-all cursor-pointer"
+                className="py-2 px-3 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--surface-3)] text-xs text-[var(--muted-foreground)] transition-all cursor-pointer"
               >
                 Cancel
               </button>
@@ -331,7 +334,7 @@ const SaveToCollectionModal = ({ isOpen, onClose, post, onSaved, onUnsaved }) =>
           <button
             type="button"
             onClick={() => setShowCreate(true)}
-            className="w-full py-2.5 rounded-2xl bg-white/5 hover:bg-white/10 active:scale-98 border border-dashed border-white/20 text-white/80 hover:text-white text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer"
+            className="w-full py-2.5 rounded-2xl bg-[var(--surface-2)] hover:bg-[var(--surface-3)] active:scale-98 border border-dashed border-[var(--border)] text-[var(--foreground)] text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer"
           >
             <Plus className="size-4 text-indigo-400" />
             <span>New Collection</span>
@@ -339,12 +342,12 @@ const SaveToCollectionModal = ({ isOpen, onClose, post, onSaved, onUnsaved }) =>
         )}
 
         {/* Bottom Unsave Action */}
-        <div className="pt-2 border-t border-white/10 flex items-center justify-between">
+        <div className="pt-2 border-t border-[var(--border)] flex items-center justify-between">
           <button
             type="button"
             onClick={handleUnsaveCompletely}
             disabled={unsaving}
-            className="text-[11px] font-medium text-red-400/80 hover:text-red-400 transition-colors flex items-center gap-1.5 cursor-pointer"
+            className="text-[11px] font-medium text-red-500/85 hover:text-red-500 transition-colors flex items-center gap-1.5 cursor-pointer"
           >
             {unsaving ? <Loader2 className="size-3 animate-spin" /> : <Trash2 className="size-3" />}
             <span>Remove from Saved</span>
@@ -352,7 +355,7 @@ const SaveToCollectionModal = ({ isOpen, onClose, post, onSaved, onUnsaved }) =>
           <button
             type="button"
             onClick={onClose}
-            className="text-xs font-semibold text-white/80 hover:text-white px-3 py-1 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
+            className="text-xs font-semibold text-[var(--foreground)] hover:bg-[var(--surface-2)] px-3 py-1 rounded-lg transition-colors cursor-pointer"
           >
             Done
           </button>

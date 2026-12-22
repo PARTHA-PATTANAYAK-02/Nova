@@ -10,6 +10,7 @@ import {
 } from "@animateicons/react/lucide";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { toast } from "sonner";
+import { useBackButtonClose } from "@/hooks/useBackButtonClose";
 
 const NEON_THEMES = [
   {
@@ -57,6 +58,8 @@ const NovaQRCodeModal = ({
   const canvasRef = useRef(null);
   const [copied, setCopied] = useState(false);
   const [activeTheme, setActiveTheme] = useState(NEON_THEMES[0]);
+
+  useBackButtonClose(Boolean(isOpen), onClose);
 
   // Animated icon refs
   const downloadIconRef = useRef(null);
@@ -188,7 +191,7 @@ const NovaQRCodeModal = ({
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-[320px] sm:max-w-[340px] rounded-3xl bg-[#0d101f] border border-white/10 p-4 sm:p-5 shadow-2xl flex flex-col items-center animate-in zoom-in-95 duration-150"
+        className="relative w-full max-w-[320px] sm:max-w-[340px] rounded-3xl bg-[var(--surface)] border border-[var(--border)] p-4 sm:p-5 shadow-2xl flex flex-col items-center animate-in zoom-in-95 duration-150"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Close Button */}
@@ -196,7 +199,7 @@ const NovaQRCodeModal = ({
           type="button"
           onClick={onClose}
           onMouseEnter={() => closeIconRef.current?.startAnimation?.()}
-          className="absolute top-3.5 right-3.5 p-1.5 rounded-full text-white/60 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+          className="absolute top-3.5 right-3.5 p-1.5 rounded-full text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
           title="Close"
           aria-label="Close"
         >
@@ -209,24 +212,24 @@ const NovaQRCodeModal = ({
             {avatar ? (
               <Avatar className="size-10 rounded-xl">
                 <AvatarImage src={avatar} alt={title} className="object-cover" />
-                <AvatarFallback className="rounded-xl bg-zinc-900 text-white font-bold text-xs">
+                <AvatarFallback className="rounded-xl bg-[var(--surface-2)] text-[var(--foreground)] font-bold text-xs">
                   {title.charAt(0).toUpperCase()}
                 </AvatarFallback>
               </Avatar>
             ) : (
               <div
                 onMouseEnter={() => qrIconRef.current?.startAnimation?.()}
-                className="size-10 rounded-xl bg-zinc-900 flex items-center justify-center text-white cursor-pointer"
+                className="size-10 rounded-xl bg-[var(--surface-2)] flex items-center justify-center text-[var(--foreground)] cursor-pointer"
               >
                 <QrCodeIcon ref={qrIconRef} size={20} />
               </div>
             )}
           </div>
           <div className="min-w-0 flex-1">
-            <h3 className="text-[14px] font-bold text-white tracking-tight leading-tight truncate">
+            <h3 className="text-[14px] font-bold text-[var(--foreground)] tracking-tight leading-tight truncate">
               {title}
             </h3>
-            <p className="text-[11px] text-white/50 leading-tight truncate mt-0.5">
+            <p className="text-[11px] text-[var(--muted-foreground)] leading-tight truncate mt-0.5">
               {subtitle}
             </p>
           </div>
@@ -255,7 +258,7 @@ const NovaQRCodeModal = ({
         </div>
 
         {/* Neon Theme Selector */}
-        <div className="flex items-center gap-1.5 mt-3 p-1 rounded-full bg-white/5 border border-white/10">
+        <div className="flex items-center gap-1.5 mt-3 p-1 rounded-full bg-[var(--surface-2)] border border-[var(--border)]">
           {NEON_THEMES.map((theme) => (
             <button
               key={theme.id}
@@ -264,7 +267,7 @@ const NovaQRCodeModal = ({
               className={`px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-semibold transition-all cursor-pointer ${
                 activeTheme.id === theme.id
                   ? `bg-gradient-to-r ${theme.gradient} text-white shadow-md`
-                  : "text-white/60 hover:text-white"
+                  : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
               }`}
             >
               {theme.name}
@@ -278,7 +281,7 @@ const NovaQRCodeModal = ({
             type="button"
             onClick={handleDownload}
             onMouseEnter={() => downloadIconRef.current?.startAnimation?.()}
-            className="flex items-center justify-center gap-1.5 py-2 px-1 rounded-xl bg-white/5 hover:bg-white/10 active:scale-95 border border-white/10 text-white transition-all cursor-pointer group"
+            className="flex items-center justify-center gap-1.5 py-2 px-1 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--surface-3)] active:scale-95 border border-[var(--border)] text-[var(--foreground)] transition-all cursor-pointer group"
           >
             <span className="text-cyan-400 flex items-center justify-center">
               <DownloadIcon ref={downloadIconRef} size={15} />
@@ -290,7 +293,7 @@ const NovaQRCodeModal = ({
             type="button"
             onClick={handleCopyLink}
             onMouseEnter={() => copyIconRef.current?.startAnimation?.()}
-            className="flex items-center justify-center gap-1.5 py-2 px-1 rounded-xl bg-white/5 hover:bg-white/10 active:scale-95 border border-white/10 text-white transition-all cursor-pointer group"
+            className="flex items-center justify-center gap-1.5 py-2 px-1 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--surface-3)] active:scale-95 border border-[var(--border)] text-[var(--foreground)] transition-all cursor-pointer group"
           >
             <span className="flex items-center justify-center">
               {copied ? (
@@ -312,7 +315,7 @@ const NovaQRCodeModal = ({
             type="button"
             onClick={handleShare}
             onMouseEnter={() => shareIconRef.current?.startAnimation?.()}
-            className="flex items-center justify-center gap-1.5 py-2 px-1 rounded-xl bg-white/5 hover:bg-white/10 active:scale-95 border border-white/10 text-white transition-all cursor-pointer group"
+            className="flex items-center justify-center gap-1.5 py-2 px-1 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--surface-3)] active:scale-95 border border-[var(--border)] text-[var(--foreground)] transition-all cursor-pointer group"
           >
             <span className="text-rose-400 flex items-center justify-center">
               <ShareIcon ref={shareIconRef} size={15} />
