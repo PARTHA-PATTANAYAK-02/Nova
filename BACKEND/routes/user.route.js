@@ -30,6 +30,13 @@ import {
   dismissModalNotification,
   dismissAllModalNotifications,
 } from "../controllers/notification.controller.js";
+import {
+  getPushStatus,
+  getVapidPublicKey,
+  sendTestPush,
+  subscribePush,
+  unsubscribePush,
+} from "../controllers/push.controller.js";
 
 const router = express.Router();
 
@@ -49,6 +56,11 @@ router.route("/sessions/logout-others").post(isAuthenticated, logoutOtherSession
 router.route("/account").delete(isAuthenticated, deleteAccount);
 router.route("/username/availability").get(isAuthenticated, checkUsernameAvailability);
 router.route("/verify-password").post(isAuthenticated, verifyPassword);
+router.route("/push/vapid-public-key").get(isAuthenticated, getVapidPublicKey);
+router.route("/push/status").get(isAuthenticated, getPushStatus);
+router.route("/push/subscribe").post(isAuthenticated, subscribePush);
+router.route("/push/unsubscribe").post(isAuthenticated, unsubscribePush);
+router.route("/push/test").post(isAuthenticated, sendTestPush);
 router.route("/:id/profile").get(isAuthenticated, getProfile);
 router
   .route("/profile/edit")

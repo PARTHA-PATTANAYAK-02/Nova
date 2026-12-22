@@ -19,6 +19,7 @@ import ProtectedRoutes from "@/components/common/ProtectedRoutes";
 import { API_BASE_URL, apiUrl } from "./lib/api";
 import { playMessageSound, playReactionSound } from "./lib/sound";
 import NetworkStatusBanner from "@/components/common/NetworkStatusBanner";
+import PwaManager from "@/components/common/PwaManager";
 
 // Code-split route components for optimized bundle size & fast initial paint
 import ProfileSkeleton from "@/components/profile/ProfileSkeleton";
@@ -529,6 +530,7 @@ function App() {
   return (
     <div className="min-h-screen">
       <NetworkStatusBanner />
+      <PwaManager />
       <RouterProvider router={browserRouter} />
     </div>
   );

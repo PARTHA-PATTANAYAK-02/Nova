@@ -50,6 +50,9 @@ import {
   AlertCircle,
   Tag,
   UserX,
+  Download,
+  BellRing,
+  Send,
 } from "lucide-react";
 import axios from "axios";
 import { toast } from "sonner";
@@ -75,6 +78,19 @@ import { setPosts, setSelectedPost } from "@/redux/postSlice";
 import { apiUrl } from "@/lib/api";
 import { getDisplayName, getErrorMessage, getProfileCompletion } from "@/lib/utils";
 import { isSoundEnabled, setSoundEnabled, playMessageSound } from "@/lib/sound";
+import {
+  disablePushNotifications,
+  enablePushNotifications,
+  fetchPushStatus,
+  isIosDevice,
+  isStandaloneApp,
+  sendTestPushNotification,
+} from "@/lib/pushNotifications";
+import {
+  canPromptInstall,
+  subscribePwaInstallChange,
+  triggerInstallPrompt,
+} from "@/components/common/PwaManager";
 import { useTheme } from "@/hooks/useTheme";
 import PasswordResetForm from "@/components/auth/PasswordResetForm";
 import NovaQRCodeModal from "@/components/common/NovaQRCodeModal";
@@ -539,6 +555,98 @@ const SettingsPage = () => {
   const [notifComments, setNotifComments] = useState(() => localStorage.getItem("nova_notif_comments") !== "false");
   const [notifReposts, setNotifReposts] = useState(() => localStorage.getItem("nova_notif_reposts") !== "false");
   const [notifFollows, setNotifFollows] = useState(() => localStorage.getItem("nova_notif_follows") !== "false");
+
+  // Background Web Push & PWA install state
+  const [pushState, setPushState] = useState({
+    loading: false,
+    supported: true,
+    configured: false,
+    permission: "default",
+    subscribed: false,
+    subscribedCount: 0,
+  });
+  const [pushBusy, setPushBusy] = useState(false);
+  const [testPushBusy, setTestPushBusy] = useState(false);
+  const [pwaInstalled, setPwaInstalled] = useState(() => isStandaloneApp());
+  const [pwaInstallReady, setPwaInstallReady] = useState(() => canPromptInstall());
+
+  useEffect(() => {
+    const unsubscribe = subscribePwaInstallChange(() => {
+      setPwaInstallReady(canPromptInstall());
+      setPwaInstalled(isStandaloneApp());
+    });
+    return unsubscribe;
+  }, []);
+
+  useEffect(() => {
+    if (activeTab !== "notifications") return;
+    let active = true;
+    setPushState((prev) => ({ ...prev, loading: true }));
+    fetchPushStatus()
+      .then((status) => {
+        if (active) setPushState({ ...status, loading: false });
+      })
+      .catch(() => {
+        if (active) setPushState((prev) => ({ ...prev, loading: false }));
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeTab]);
+
+  const handleTogglePush = async () => {
+    if (pushBusy) return;
+    setPushBusy(true);
+    try {
+      if (pushState.subscribed) {
+        await disablePushNotifications();
+        setPushState((prev) => ({
+          ...prev,
+          subscribed: false,
+          subscribedCount: Math.max(0, prev.subscribedCount - 1),
+        }));
+        toast.success("Background push notifications turned off for this device.");
+      } else {
+        await enablePushNotifications();
+        const fresh = await fetchPushStatus();
+        setPushState({ ...fresh, loading: false });
+        toast.success("Background push notifications enabled!");
+      }
+    } catch (err) {
+      toast.error(getErrorMessage(err, err?.message || "Unable to update push notifications."));
+      const fresh = await fetchPushStatus().catch(() => null);
+      if (fresh) setPushState({ ...fresh, loading: false });
+    } finally {
+      setPushBusy(false);
+    }
+  };
+
+  const handleSendTestPush = async () => {
+    if (testPushBusy) return;
+    setTestPushBusy(true);
+    try {
+      const res = await sendTestPushNotification();
+      toast.success(res?.message || "Test notification sent!");
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Unable to send test notification."));
+    } finally {
+      setTestPushBusy(false);
+    }
+  };
+
+  const handleInstallPwa = async () => {
+    const outcome = await triggerInstallPrompt();
+    if (outcome === "accepted") {
+      setPwaInstalled(true);
+      toast.success("Nova installed successfully!");
+    } else if (outcome === "unavailable") {
+      toast.info(
+        isIosDevice()
+          ? "On iPhone/iPad: tap Share in Safari and choose 'Add to Home Screen'."
+          : "Open your browser menu and choose 'Install app' or 'Add to Home screen'.",
+      );
+    }
+  };
 
   const saveNotifPref = (key, val, setter) => {
     setter(val);
@@ -1949,6 +2057,130 @@ const SettingsPage = () => {
                 <p className="text-xs text-[var(--muted-foreground)]">
                   Choose which activities trigger real-time notifications on your device.
                 </p>
+              </div>
+
+              {/* ── Background Web Push Card ── */}
+              <div className="p-4 rounded-2xl bg-[var(--surface-2)]/60 border border-[var(--border)] space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-3 min-w-0">
+                    <div className="size-9 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0 mt-0.5">
+                      <BellRing className="size-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <p className="text-sm font-bold text-[var(--foreground)]">
+                          Background Push Notifications
+                        </p>
+                        {pushState.subscribed && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                            Active
+                          </span>
+                        )}
+                        {!pushState.subscribed && pushState.permission === "denied" && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-400 border border-rose-500/30">
+                            Blocked
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-[var(--muted-foreground)] mt-0.5">
+                        Get instant message, like, comment, and follow alerts even when Nova is closed.
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={
+                      pushBusy ||
+                      pushState.loading ||
+                      !pushState.supported ||
+                      !pushState.configured
+                    }
+                    onClick={handleTogglePush}
+                    className={`
+                      relative shrink-0 w-11 h-6 rounded-full transition-colors duration-200 outline-none cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed
+                      ${pushState.subscribed ? "bg-primary" : "bg-[var(--surface-3)]"}
+                    `}
+                  >
+                    <span
+                      className={`
+                        block size-4 rounded-full bg-white transition-transform duration-200 shadow-md
+                        ${pushState.subscribed ? "translate-x-6" : "translate-x-1"}
+                      `}
+                    />
+                  </button>
+                </div>
+
+                {!pushState.loading && !pushState.supported && (
+                  <p className="text-[11px] text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded-xl px-3 py-2">
+                    {isIosDevice() && !pwaInstalled
+                      ? "On iPhone/iPad, install Nova to your Home Screen first (Safari Share → Add to Home Screen) to enable push alerts."
+                      : "This browser does not support Web Push notifications."}
+                  </p>
+                )}
+
+                {!pushState.loading && pushState.supported && !pushState.configured && (
+                  <p className="text-[11px] text-[var(--muted-foreground)] bg-[var(--surface)]/70 border border-[var(--border)] rounded-xl px-3 py-2">
+                    Server push keys are not configured yet. Add VAPID keys in your backend environment to activate background alerts.
+                  </p>
+                )}
+
+                {pushState.subscribed && (
+                  <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
+                    <span className="text-[11px] text-[var(--muted-foreground)]">
+                      Active on {pushState.subscribedCount}{" "}
+                      {pushState.subscribedCount === 1 ? "device" : "devices"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleSendTestPush}
+                      disabled={testPushBusy}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary/15 hover:bg-primary/25 text-primary text-[11px] font-semibold transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+                    >
+                      {testPushBusy ? (
+                        <Loader2 className="size-3 animate-spin" />
+                      ) : (
+                        <Send className="size-3" />
+                      )}
+                      Send Test Alert
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* ── Install Nova App (PWA) Card ── */}
+              <div className="flex items-center justify-between gap-3 p-4 rounded-2xl bg-[var(--surface-2)]/60 border border-[var(--border)]">
+                <div className="flex items-center gap-3 min-w-0">
+                  <img
+                    src="/pwa-192x192.png"
+                    alt="Nova"
+                    className="size-9 rounded-xl shrink-0 ring-1 ring-white/10"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-[var(--foreground)]">
+                      Install Nova App
+                    </p>
+                    <p className="text-xs text-[var(--muted-foreground)] truncate">
+                      {pwaInstalled
+                        ? "Nova is running as an installed app."
+                        : "Add Nova to your home screen or desktop for faster access."}
+                    </p>
+                  </div>
+                </div>
+                {pwaInstalled ? (
+                  <span className="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                    Installed
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleInstallPwa}
+                    className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:brightness-110 active:scale-95 transition-all cursor-pointer"
+                  >
+                    <Download className="size-3.5" />
+                    {pwaInstallReady ? "Install" : "How to Install"}
+                  </button>
+                )}
               </div>
 
               <div className="space-y-3">

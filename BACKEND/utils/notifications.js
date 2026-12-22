@@ -2,6 +2,7 @@ import { Notification } from "../models/notification.model.js";
 import { getReceiverSocketIds, io } from "../socket/socket.js";
 import { User } from "../models/user.model.js";
 import { Post } from "../models/post.model.js";
+import { sendNotificationPush } from "./webPush.js";
 
 export const createAndEmitNotification = async ({
   recipient,
@@ -84,5 +85,21 @@ export const createAndEmitNotification = async ({
   for (const socketId of getReceiverSocketIds(recipient)) {
     io.to(socketId).emit("notification", payload);
   }
+
+  // Trigger Web Push asynchronously so API responses & sockets stay instant.
+  // Skip self-notifications just in case.
+  if (recipient?.toString?.() !== actor?.toString?.()) {
+    sendNotificationPush({
+      recipient,
+      actorDetails,
+      type,
+      postId,
+      conversationId,
+      notificationId: notification._id,
+    }).catch((err) => {
+      console.error("[WebPush] notification dispatch error:", err?.message || err);
+    });
+  }
+
   return notification;
 };

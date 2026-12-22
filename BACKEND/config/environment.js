@@ -44,4 +44,9 @@ export const environment = Object.freeze({
     apiKey: process.env.CLOUDINARY_API_KEY,
     apiSecret: process.env.CLOUDINARY_API_SECRET,
   },
+  push: {
+    vapidPublicKey: trimmedEnv("VAPID_PUBLIC_KEY"),
+    vapidPrivateKey: trimmedEnv("VAPID_PRIVATE_KEY"),
+    vapidSubject: trimmedEnv("VAPID_SUBJECT") || "mailto:admin@nova.app",
+  },
 });
