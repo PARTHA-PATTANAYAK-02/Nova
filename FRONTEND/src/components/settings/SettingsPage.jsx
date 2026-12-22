@@ -118,6 +118,7 @@ const TABS = [
   { id: "appearance", label: "Appearance & Theme", icon: PaletteIcon, desc: "Display & media quality" },
   { id: "qrcode", label: "Nova QR Code", icon: QrCodeIcon, desc: "Share your profile card" },
   { id: "activity", label: "Your Activity", icon: ActivityIcon, desc: "Time spent & insights" },
+  { id: "install", label: "Install App", icon: Download, desc: "Get Nova on mobile & desktop" },
   { id: "account", label: "Account & About", icon: Trash2Icon, desc: "Data cache, about & danger" },
 ];
 
@@ -3039,6 +3040,149 @@ const SettingsPage = () => {
                   })}
                 </div>
               )}
+            </div>
+          )}
+
+          {/* ═══════════ INSTALL APP (PWA) ═══════════ */}
+          {activeTab === "install" && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-lg font-bold text-[var(--foreground)] flex items-center gap-2">
+                  <Download className="size-5 text-[var(--primary)]" />
+                  Install Nova App
+                </h2>
+                <p className="text-xs text-[var(--muted-foreground)] mt-0.5">
+                  Install Nova directly on your phone or computer for a faster, native-like experience.
+                </p>
+              </div>
+
+              {/* Hero Install Card */}
+              <div className="p-5 rounded-2xl bg-gradient-to-br from-primary/15 via-[var(--surface-2)]/70 to-[var(--surface-2)]/40 border border-primary/25 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-4 min-w-0">
+                  <img
+                    src="/pwa-192x192.png"
+                    alt="Nova"
+                    className="size-14 rounded-2xl shrink-0 ring-1 ring-white/15 shadow-lg shadow-black/30"
+                  />
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="text-base font-bold text-[var(--foreground)]">Nova</h3>
+                      {pwaInstalled ? (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                          Installed
+                        </span>
+                      ) : pwaInstallReady ? (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/20 text-primary border border-primary/30">
+                          Ready to Install
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="text-xs text-[var(--muted-foreground)] mt-0.5">
+                      {pwaInstalled
+                        ? "You are currently using the installed Nova app on this device."
+                        : "Runs in its own window with instant launch, offline shell, and push alerts."}
+                    </p>
+                  </div>
+                </div>
+
+                {pwaInstalled ? (
+                  <span className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-xs font-bold">
+                    <CheckCircle2 className="size-4" />
+                    Already Installed
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleInstallPwa}
+                    className="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs sm:text-sm font-bold shadow-lg shadow-primary/25 hover:brightness-110 active:scale-95 transition-all cursor-pointer"
+                  >
+                    <Download className="size-4" />
+                    {pwaInstallReady ? "Install Nova" : "How to Install"}
+                  </button>
+                )}
+              </div>
+
+              {/* Benefits Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {[
+                  {
+                    icon: Sparkles,
+                    title: "Native App Feel",
+                    desc: "Opens full-screen without browser address bars or tab clutter.",
+                  },
+                  {
+                    icon: BellRing,
+                    title: "Background Notifications",
+                    desc: "Receive chat, like, comment, and follow alerts even when closed.",
+                  },
+                  {
+                    icon: RefreshCw,
+                    title: "Auto-Updating",
+                    desc: "Always stays up to date automatically whenever new features ship.",
+                  },
+                  {
+                    icon: ShieldCheck,
+                    title: "Lightweight & Safe",
+                    desc: "No app store download needed — tiny storage footprint over HTTPS.",
+                  },
+                ].map((feature) => {
+                  const FeatureIcon = feature.icon;
+                  return (
+                    <div
+                      key={feature.title}
+                      className="p-4 rounded-2xl bg-[var(--surface-2)]/50 border border-[var(--border)] flex items-start gap-3"
+                    >
+                      <div className="size-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                        <FeatureIcon className="size-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-[var(--foreground)]">{feature.title}</p>
+                        <p className="text-[11px] text-[var(--muted-foreground)] mt-0.5 leading-relaxed">
+                          {feature.desc}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Device Instructions */}
+              {!pwaInstalled && (
+                <div className="p-4 rounded-2xl bg-[var(--surface-2)]/40 border border-[var(--border)] space-y-3">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">
+                    Manual Install Guide
+                  </p>
+                  <div className="space-y-2 text-xs text-[var(--muted-foreground)] leading-relaxed">
+                    <p>
+                      <span className="font-semibold text-[var(--foreground)]">Android / Chrome / Edge / Brave:</span>{" "}
+                      Click the <span className="text-[var(--foreground)] font-medium">Install Nova</span> button above, or open the browser menu and select <span className="text-[var(--foreground)] font-medium">Install app</span> / <span className="text-[var(--foreground)] font-medium">Add to Home screen</span>.
+                    </p>
+                    <p>
+                      <span className="font-semibold text-[var(--foreground)]">iPhone / iPad (Safari):</span>{" "}
+                      Tap the <span className="text-[var(--foreground)] font-medium">Share</span> button at the bottom, then choose <span className="text-[var(--foreground)] font-medium">Add to Home Screen</span>.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* Quick shortcut to Notifications tab */}
+              <div className="flex items-center justify-between gap-3 p-4 rounded-2xl bg-[var(--surface-2)]/50 border border-[var(--border)]">
+                <div>
+                  <p className="text-xs font-bold text-[var(--foreground)]">
+                    Want push alerts when Nova is closed?
+                  </p>
+                  <p className="text-[11px] text-[var(--muted-foreground)]">
+                    Enable Background Push Notifications in the Notifications tab.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("notifications")}
+                  className="shrink-0 px-3.5 py-2 rounded-xl bg-primary/15 hover:bg-primary/25 text-primary text-xs font-semibold transition-all active:scale-95 cursor-pointer"
+                >
+                  Open Alerts
+                </button>
+              </div>
             </div>
           )}
         </div>
