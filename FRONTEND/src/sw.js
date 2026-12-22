@@ -6,6 +6,7 @@ import { CacheFirst, StaleWhileRevalidate } from "workbox-strategies";
 import { ExpirationPlugin } from "workbox-expiration";
 
 cleanupOutdatedCaches();
+self.skipWaiting();
 clientsClaim();
 
 // Precache app shell and built static assets injected by vite-plugin-pwa

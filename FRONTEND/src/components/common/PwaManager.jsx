@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useRegisterSW } from "virtual:pwa-register/react";
-import { Download, RefreshCw, Share, X } from "lucide-react";
+import { Download, Share, X } from "lucide-react";
 import { isIosDevice, isStandaloneApp } from "@/lib/pushNotifications";
 
 const DISMISS_KEY = "nova_pwa_install_dismissed_at";
@@ -46,17 +46,19 @@ const PwaManager = () => {
   const [bannerDismissed, setBannerDismissed] = useState(isRecentlyDismissed);
   const [showIosHint, setShowIosHint] = useState(false);
 
-  const {
-    needRefresh: [needRefresh, setNeedRefresh],
-    updateServiceWorker,
-  } = useRegisterSW({
+  useRegisterSW({
     onRegisteredSW(_swUrl, registration) {
       if (!registration) return;
-      // Check for new deployments every 30 minutes
-      setInterval(() => {
+      const checkUpdate = () => {
         if (typeof navigator !== "undefined" && !navigator.onLine) return;
         registration.update().catch(() => {});
-      }, 30 * 60 * 1000);
+      };
+      // Silently check for new deployments every 30 minutes
+      setInterval(checkUpdate, 30 * 60 * 1000);
+      // Also check when returning to the app on mobile or desktop
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") checkUpdate();
+      });
     },
     onRegisterError(error) {
       console.error("[PWA] Service worker registration failed:", error);
@@ -125,50 +127,8 @@ const PwaManager = () => {
 
   return (
     <>
-      {/* New version update prompt */}
-      {needRefresh && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] md:bottom-5 right-4 left-4 md:left-auto z-[9998] md:w-full md:max-w-sm animate-in fade-in slide-in-from-bottom-4 duration-300"
-        >
-          <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-[var(--surface)]/95 backdrop-blur-xl border border-[var(--primary)]/40 shadow-2xl shadow-black/30">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="size-8 rounded-xl bg-[var(--primary)]/15 text-[var(--primary)] flex items-center justify-center shrink-0">
-                <RefreshCw className="size-4" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-[var(--foreground)] truncate">
-                  Update available
-                </p>
-                <p className="text-[11px] text-[var(--muted-foreground)] truncate">
-                  A newer version of Nova is ready.
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => updateServiceWorker(true)}
-                className="px-3 py-1.5 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-[11px] font-bold hover:brightness-110 active:scale-95 transition-all cursor-pointer"
-              >
-                Update
-              </button>
-              <button
-                type="button"
-                aria-label="Dismiss update notice"
-                onClick={() => setNeedRefresh(false)}
-                className="p-1.5 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
-              >
-                <X className="size-3.5" />
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Subtle install prompt (Android / Chrome / Edge) */}
-      {!needRefresh && !installed && !bannerDismissed && installReady && (
+      {!installed && !bannerDismissed && installReady && (
         <div
           role="region"
           aria-label="Install Nova app"
@@ -213,7 +173,7 @@ const PwaManager = () => {
       )}
 
       {/* iOS Safari Add to Home Screen hint */}
-      {!needRefresh && !installed && !bannerDismissed && !installReady && showIosHint && (
+      {!installed && !bannerDismissed && !installReady && showIosHint && (
         <div
           role="region"
           aria-label="Add Nova to Home Screen"
