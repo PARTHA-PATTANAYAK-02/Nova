@@ -25,6 +25,7 @@ import { useSelector } from "react-redux";
 import { getSocketInstance } from "@/redux/socketSlice";
 import { getDisplayName } from "@/lib/utils";
 import { markStoryItemAsViewed } from "@/lib/story";
+import { useBackButtonClose } from "@/hooks/useBackButtonClose";
 
 const IMAGE_DURATION = 8000;
 const STORY_REACTIONS = ["❤️", "🔥", "😂", "😮", "😢", "👏"];
@@ -90,6 +91,12 @@ const StoryViewer = ({
   const currentStory = stories[userIndex];
   const currentItem = currentStory?.items?.[itemIndex];
   const isOwnStory = currentStory?.user?._id === user?._id;
+
+  // Mobile Back button closes active sub-sheets first, then the StoryViewer
+  useBackButtonClose(true, onClose);
+  useBackButtonClose(showViewersSheet, () => setShowViewersSheet(false));
+  useBackButtonClose(showHighlightSheet, () => setShowHighlightSheet(false));
+  useBackButtonClose(showDeleteConfirm, () => setShowDeleteConfirm(false));
 
   useEffect(() => {
     setItemDuration(IMAGE_DURATION);

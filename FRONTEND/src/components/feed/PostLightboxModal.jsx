@@ -24,6 +24,7 @@ import AnimatedIcon from "@/components/common/AnimatedIcon";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { getDisplayName, fmtCount } from "@/lib/utils";
 import RichText from "@/components/common/RichText";
+import { useBackButtonClose } from "@/hooks/useBackButtonClose";
 
 const PostLightboxModal = ({
   open,
@@ -111,6 +112,9 @@ const PostLightboxModal = ({
         (post?.author?._id || post?.author)?.toString()
   );
 
+
+  // Close lightbox on mobile hardware/gesture Back button
+  useBackButtonClose(Boolean(open), onClose);
 
   // Sync initial slide and reset zoom when opened or slide changes
   useEffect(() => {

@@ -2,6 +2,7 @@ import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { XIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useBackButtonClose } from "@/hooks/useBackButtonClose";
 
 function Dialog({ ...props }) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />;
@@ -36,6 +37,18 @@ function DialogContent({
   showCloseButton = true,
   ...props
 }) {
+  // Closing via mobile Back button dispatches Escape so Radix closes only the
+  // topmost open dialog and respects any custom onEscapeKeyDown guard.
+  useBackButtonClose(true, () => {
+    document.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Escape",
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  });
+
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay />
