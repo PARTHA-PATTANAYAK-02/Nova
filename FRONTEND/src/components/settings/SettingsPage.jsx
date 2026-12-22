@@ -840,6 +840,7 @@ const SettingsPage = () => {
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
                   onMouseEnter={() => tabIconRefs.current[tab.id]?.startAnimation?.()}
+                  onMouseLeave={() => tabIconRefs.current[tab.id]?.stopAnimation?.()}
                   className={`
                     shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all relative
                     ${
@@ -885,6 +886,7 @@ const SettingsPage = () => {
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
                   onMouseEnter={() => tabIconRefs.current[tab.id]?.startAnimation?.()}
+                  onMouseLeave={() => tabIconRefs.current[tab.id]?.stopAnimation?.()}
                   className={`
                     w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left transition-all duration-200 group cursor-pointer
                     ${
