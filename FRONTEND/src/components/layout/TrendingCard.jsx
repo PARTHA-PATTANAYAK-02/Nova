@@ -93,7 +93,7 @@ const TrendingCard = () => {
   const navigate = useNavigate();
   const snapshot = getExploreCacheSnapshot();
   const [tags, setTags] = useState(() =>
-    (snapshot?.trendingTags || []).filter((t) => t.count > 0).slice(0, 4)
+    (snapshot?.trendingTags || []).filter((t) => t.recentCount > 0).slice(0, 4)
   );
   const [loading, setLoading] = useState(!snapshot);
 
@@ -103,7 +103,7 @@ const TrendingCard = () => {
       .then((data) => {
         if (!active) return;
         setTags(
-          (data.trendingTags || []).filter((t) => t.count > 0).slice(0, 4)
+          (data.trendingTags || []).filter((t) => t.recentCount > 0).slice(0, 4)
         );
       })
       .catch(() => {
@@ -173,7 +173,7 @@ const TrendingCard = () => {
                     #{item.tag}
                   </p>
                   <p className="text-[11px] text-[var(--muted-foreground)] mt-0.5 leading-none">
-                    {`${item.count} ${item.count === 1 ? "post" : "posts"}`}
+                    {`${item.recentCount} ${item.recentCount === 1 ? "post" : "posts"} this week`}
                   </p>
                 </div>
 

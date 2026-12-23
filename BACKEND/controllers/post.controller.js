@@ -981,6 +981,7 @@ export const getExploreFeed = async (req, res) => {
     }
 
     const trendingTags = Object.entries(tagStats)
+      .filter(([, info]) => info.recentCount > 0)
       .map(([tag, info]) => ({
         tag,
         count: info.count,
@@ -989,9 +990,9 @@ export const getExploreFeed = async (req, res) => {
         lastPostAt: info.lastPostAt,
       }))
       .sort((a, b) => {
-        if (b.count !== a.count) return b.count - a.count;
         if (b.recentCount !== a.recentCount) return b.recentCount - a.recentCount;
-        return b.lastPostAt - a.lastPostAt;
+        if (b.lastPostAt !== a.lastPostAt) return b.lastPostAt - a.lastPostAt;
+        return b.count - a.count;
       })
       .slice(0, 15)
       .map(({ tag, count, recentCount, series }) => ({ tag, count, recentCount, series }));

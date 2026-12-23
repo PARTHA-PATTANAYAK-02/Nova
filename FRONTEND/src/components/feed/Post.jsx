@@ -52,7 +52,6 @@ import ShareDialog from "@/components/feed/ShareDialog";
 import NovaQRCodeModal from "@/components/common/NovaQRCodeModal";
 import SaveToCollectionModal from "@/components/feed/SaveToCollectionModal";
 import QuotePostModal from "@/components/feed/QuotePostModal";
-import PostLightboxModal from "@/components/feed/PostLightboxModal";
 import PostPollCard from "@/components/feed/PostPollCard";
 import { useDispatch, useSelector } from "react-redux";
 import axios from "axios";
@@ -134,7 +133,6 @@ const Post = ({ post }) => {
   const [mediaAspect, setMediaAspect] = useState(4 / 5);
   const [mediaReady, setMediaReady] = useState(false);
   const [mediaFitMode, setMediaFitMode] = useState("fill");
-  const [lightboxOpen, setLightboxOpen] = useState(false);
 
   const currentMedia = mediaItems[activeSlide] || mediaItems[0] || {};
   const isCurrentVideo = (() => {
@@ -676,6 +674,7 @@ const Post = ({ post }) => {
 
 
   const openComments = () => {
+    videoRef.current?.pause();
     dispatch(setSelectedPost(post));
     setOpen(true);
     triggerAnimation(commentRef, "nova-pop");
@@ -1125,7 +1124,10 @@ const Post = ({ post }) => {
         /* ── REGULAR POST MEDIA ── */
         <div
           className="group/media relative bg-[var(--surface-2)]/40 overflow-hidden w-full select-none"
-          style={mediaStyle}
+          style={{
+            ...mediaStyle,
+            touchAction: mediaItems.length > 1 ? "pan-y" : "auto",
+          }}
           onDoubleClick={handleMediaDoubleClick}
           onTouchStart={(e) => {
             handleMediaTouchStart(e);
@@ -1404,14 +1406,14 @@ const Post = ({ post }) => {
                   </div>
                 </div>
 
-                {/* Full View Lightbox Button for Video */}
+                {/* Open the full post and its comments */}
                 <button
                   type="button"
                   title="Full view"
-                  aria-label="Full view"
+                  aria-label="View full post and comments"
                   onClick={(e) => {
                     e.stopPropagation();
-                    setLightboxOpen(true);
+                    openComments();
                   }}
                   className="size-8 rounded-full flex items-center justify-center hover:bg-white/15 transition-colors outline-none cursor-pointer active:scale-95 shrink-0"
                 >
@@ -1465,7 +1467,7 @@ const Post = ({ post }) => {
               e.stopPropagation();
               setActiveSlide((prev) => Math.max(0, prev - 1));
             }}
-            className="absolute left-2.5 top-1/2 -translate-y-1/2 z-20 size-8 sm:size-9 rounded-full bg-black/60 hover:bg-black/80 backdrop-blur-md border border-white/20 text-white flex items-center justify-center shadow-lg transition-all active:scale-90 hover:scale-105 cursor-pointer opacity-90 hover:opacity-100"
+            className="absolute left-2.5 top-1/2 -translate-y-1/2 z-20 size-8 sm:size-9 rounded-full bg-black/60 hover:bg-black/80 backdrop-blur-md border border-white/20 text-white items-center justify-center shadow-lg transition-all active:scale-90 hover:scale-105 cursor-pointer opacity-90 hover:opacity-100 hidden md:flex"
           >
             <ChevronLeft size={20} />
           </button>
@@ -1478,7 +1480,7 @@ const Post = ({ post }) => {
               e.stopPropagation();
               setActiveSlide((prev) => Math.min(mediaItems.length - 1, prev + 1));
             }}
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 z-20 size-8 sm:size-9 rounded-full bg-black/60 hover:bg-black/80 backdrop-blur-md border border-white/20 text-white flex items-center justify-center shadow-lg transition-all active:scale-90 hover:scale-105 cursor-pointer opacity-90 hover:opacity-100"
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 z-20 size-8 sm:size-9 rounded-full bg-black/60 hover:bg-black/80 backdrop-blur-md border border-white/20 text-white items-center justify-center shadow-lg transition-all active:scale-90 hover:scale-105 cursor-pointer opacity-90 hover:opacity-100 hidden md:flex"
           >
             <ChevronRight size={20} />
           </button>
@@ -1581,14 +1583,14 @@ const Post = ({ post }) => {
               />
             </button>
 
-            {/* Full View Lightbox Button */}
+            {/* Open the full post and its comments */}
             <button
               type="button"
               title="Full view"
-              aria-label="Full view"
+              aria-label="View full post and comments"
               onClick={(e) => {
                 e.stopPropagation();
-                setLightboxOpen(true);
+                openComments();
               }}
               className="
                 size-8 rounded-full flex items-center justify-center
@@ -1948,26 +1950,6 @@ const Post = ({ post }) => {
           isOpen={quoteModalOpen}
           onClose={() => setQuoteModalOpen(false)}
           post={post}
-        />
-      )}
-
-      {lightboxOpen && (
-        <PostLightboxModal
-          open={lightboxOpen}
-          onClose={() => setLightboxOpen(false)}
-          post={post}
-          mediaItems={mediaItems}
-          initialSlide={activeSlide}
-          liked={liked}
-          postLike={postLike}
-          onLike={likeOrDislikeHandler}
-          bookmarked={bookmarked}
-          onBookmark={bookmarkHandler}
-          onCommentClick={() => {
-            dispatch(setSelectedPost(post));
-            setOpen(true);
-          }}
-          onShareClick={() => setShareOpen(true)}
         />
       )}
 
