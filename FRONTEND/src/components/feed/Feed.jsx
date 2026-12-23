@@ -399,7 +399,7 @@ const Feed = ({ requestState }) => {
                     animationFillMode: "forwards",
                   }}
                 >
-                  <Post post={post} />
+                  <Post post={post} priority={index === 0} />
                 </div>
               ))}
 

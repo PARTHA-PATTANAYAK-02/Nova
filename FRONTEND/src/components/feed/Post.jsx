@@ -82,7 +82,7 @@ const formatTime = (seconds) => {
 /* clamp extreme ratios so no post is absurdly tall/wide */
 const clampAspect = (r) => Math.max(0.55, Math.min(2.4, r));
 
-const Post = ({ post }) => {
+const Post = ({ post, priority = false }) => {
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
   const [liked, setLiked] = useState(false);
@@ -133,6 +133,9 @@ const Post = ({ post }) => {
   const [mediaAspect, setMediaAspect] = useState(4 / 5);
   const [mediaReady, setMediaReady] = useState(false);
   const [mediaFitMode, setMediaFitMode] = useState("fill");
+  const mediaContainerRef = useRef(null);
+  const [mediaNearViewport, setMediaNearViewport] = useState(false);
+  const shouldPreloadMedia = priority || mediaNearViewport;
 
   const currentMedia = mediaItems[activeSlide] || mediaItems[0] || {};
   const isCurrentVideo = (() => {
@@ -179,6 +182,26 @@ const Post = ({ post }) => {
     setVideoEnded(false);
     setShowTags(false);
   }, [activeSlide]);
+
+  useEffect(() => {
+    if (priority) return undefined;
+
+    const container = mediaContainerRef.current;
+    if (!container) return undefined;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setMediaNearViewport(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "1200px 0px" },
+    );
+    observer.observe(container);
+
+    return () => observer.disconnect();
+  }, [post?._id, priority]);
 
   // Tagged users on current slide
   const slideTags = (post?.taggedUsers || []).filter(
@@ -1123,6 +1146,7 @@ const Post = ({ post }) => {
       ) : (
         /* ── REGULAR POST MEDIA ── */
         <div
+          ref={mediaContainerRef}
           className="group/media relative bg-[var(--surface-2)]/40 overflow-hidden w-full select-none"
           style={{
             ...mediaStyle,
@@ -1163,7 +1187,7 @@ const Post = ({ post }) => {
               controls={false}
               playsInline
               muted={videoVolume === 0}
-              preload="auto"
+              preload={shouldPreloadMedia ? "auto" : "metadata"}
               disablePictureInPicture
               controlsList="nodownload noplaybackrate nofullscreen"
               aria-label="Post video"
@@ -1443,7 +1467,8 @@ const Post = ({ post }) => {
               } ${mediaReady ? "opacity-100" : "opacity-0"}`}
               src={currentUrl}
               alt={post.caption || `Post media ${activeSlide + 1}`}
-              loading="lazy"
+              loading={shouldPreloadMedia ? "eager" : "lazy"}
+              fetchPriority={priority ? "high" : "auto"}
               decoding="async"
               draggable={false}
               onLoad={handleImageLoad}
