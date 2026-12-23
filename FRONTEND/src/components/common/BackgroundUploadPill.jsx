@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ChevronDown,
   Loader2,
+  PencilLine,
   RotateCcw,
   UploadCloud,
   X,
@@ -13,6 +14,7 @@ import {
 import {
   dismissUpload,
   getUploadSnapshot,
+  reopenUploadForEdit,
   retryUpload,
   subscribeUploads,
   toggleUploadMinimized,
@@ -175,7 +177,13 @@ const BackgroundUploadPill = () => {
                     </span>
                   )}
                 </div>
-                <p className="text-[10.5px] text-[var(--muted-foreground)] truncate mt-0.5 leading-tight">
+                <p
+                  className={`text-[10.5px] mt-0.5 leading-snug ${
+                    isError
+                      ? "text-rose-400/95 line-clamp-2"
+                      : "text-[var(--muted-foreground)] truncate"
+                  }`}
+                >
                   {subtitleText}
                 </p>
               </div>
@@ -183,15 +191,27 @@ const BackgroundUploadPill = () => {
               {/* Controls */}
               <div className="flex items-center gap-1 shrink-0">
                 {isError && (
-                  <button
-                    type="button"
-                    onClick={() => retryUpload(activeTask.id)}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[var(--primary)]/15 hover:bg-[var(--primary)]/25 text-[var(--primary)] text-[10.5px] font-semibold cursor-pointer transition-colors"
-                    aria-label="Retry upload"
-                  >
-                    <RotateCcw className="size-3" />
-                    <span>Retry</span>
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => reopenUploadForEdit(activeTask.id)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-grad-btn text-white text-[10.5px] font-semibold cursor-pointer shadow-sm active:scale-95 transition-all"
+                      aria-label="Edit and fix post"
+                      title="Open post to fix and re-share"
+                    >
+                      <PencilLine className="size-3" />
+                      <span>Edit</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => retryUpload(activeTask.id)}
+                      className="size-7 rounded-lg flex items-center justify-center bg-[var(--surface-2)] hover:bg-[var(--primary)]/20 text-[var(--primary)] cursor-pointer transition-colors"
+                      aria-label="Retry upload"
+                      title="Retry"
+                    >
+                      <RotateCcw className="size-3.5" />
+                    </button>
+                  </>
                 )}
 
                 {(isUploading || isProcessing) && (

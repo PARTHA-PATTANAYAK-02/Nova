@@ -621,7 +621,7 @@ const LeftSidebar = () => {
         </div>
       </aside>
 
-      <CreatePost open={open} setOpen={setOpen} />
+      <CreatePost open={open} setOpen={setOpen} allowErrorRestore />
     </>
   );
 };

@@ -10,7 +10,7 @@ let snapshot = {
 };
 
 const listeners = new Set();
-const formDataStore = new Map(); // id -> { formData, dispatch, itemCount, isScheduled, onComplete, onError }
+const formDataStore = new Map(); // id -> { formData, dispatch, itemCount, isScheduled, draftSnapshot, onComplete, onError }
 const cleanupTimers = new Map();
 
 function emit() {
@@ -164,11 +164,29 @@ async function runUpload(id) {
  * Starts a post upload with live progress % while preserving 100% original file quality.
  * Stays in the foreground (CreatePost modal) until the user chooses to minimize it to background.
  */
+export function reopenUploadForEdit(id) {
+  const meta = formDataStore.get(id);
+  const task = snapshot.tasks.find((t) => t.id === id);
+  if (!meta?.draftSnapshot || typeof window === "undefined") return false;
+
+  window.dispatchEvent(
+    new CustomEvent("nova:edit-failed-upload", {
+      detail: {
+        draft: meta.draftSnapshot,
+        errorMessage: task?.errorMessage || "Upload failed. Please review and try again.",
+      },
+    })
+  );
+  dismissUpload(id);
+  return true;
+}
+
 export function startPostUpload({
   formData,
   itemCount = 1,
   isScheduled = false,
   thumbFile = null,
+  draftSnapshot = null,
   dispatch,
   onComplete,
   onError,
@@ -188,6 +206,7 @@ export function startPostUpload({
     dispatch,
     itemCount,
     isScheduled,
+    draftSnapshot,
     onComplete,
     onError,
   });

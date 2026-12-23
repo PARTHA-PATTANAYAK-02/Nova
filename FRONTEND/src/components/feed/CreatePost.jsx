@@ -27,6 +27,7 @@ import {
   BarChart2,
   CalendarClock,
   Minimize2,
+  AlertCircle,
 } from "lucide-react";
 import { TagIcon } from "@animateicons/react/lucide";
 import AnimatedIcon from "@/components/common/AnimatedIcon";
@@ -58,7 +59,7 @@ const AI_TONES = [
   { id: "humor", label: "😂 Humor" },
 ];
 
-const CreatePost = ({ open, setOpen }) => {
+const CreatePost = ({ open, setOpen, allowErrorRestore = false }) => {
   const fileInputRef = useRef(null);
   const addMoreInputRef = useRef(null);
   const [files, setFiles] = useState([]); // [{ id, file, url, isVideo, name }]
@@ -69,6 +70,8 @@ const CreatePost = ({ open, setOpen }) => {
   const [mobileStep, setMobileStep] = useState(1);
 
   const [loading, setLoading] = useState(false);
+  const [restoreError, setRestoreError] = useState("");
+  const skipDraftRestoreRef = useRef(false);
   const [activeUploadId, setActiveUploadId] = useState(null);
   const activeUploadIdRef = useRef(null);
   const uploadSnap = useSyncExternalStore(
@@ -129,9 +132,13 @@ const CreatePost = ({ open, setOpen }) => {
     disabled: !open,
   });
 
-  // Restore saved caption draft when CreatePost opens
+  // Restore saved caption draft when CreatePost opens (skip when reopening a failed upload)
   useEffect(() => {
     if (!open || !user?._id) return;
+    if (skipDraftRestoreRef.current) {
+      skipDraftRestoreRef.current = false;
+      return;
+    }
     const saved = getPostDraft(user._id);
     if (saved) {
       setCaption(saved);
@@ -140,6 +147,53 @@ const CreatePost = ({ open, setOpen }) => {
       setDraftRestored(false);
     }
   }, [open, user?._id]);
+
+  // Listen for "Edit" action on a failed background upload pill to restore every field cleanly
+  useEffect(() => {
+    if (!allowErrorRestore) return undefined;
+    const handleEditFailed = (evt) => {
+      const { draft, errorMessage } = evt?.detail || {};
+      if (!draft) return;
+
+      const restoredFiles = (draft.files || []).map((item) => {
+        const freshUrl = item.file ? URL.createObjectURL(item.file) : item.url;
+        const freshOriginalUrl = item.originalFile
+          ? URL.createObjectURL(item.originalFile)
+          : freshUrl;
+        return {
+          ...item,
+          url: freshUrl,
+          originalUrl: freshOriginalUrl,
+        };
+      });
+
+      setFiles(restoredFiles);
+      setActiveIdx(0);
+      setCaption(draft.caption || "");
+      setDraftRestored(false);
+      setTaggedUsers(draft.taggedUsers || []);
+      setCollaborators(draft.collaborators || []);
+      setPollEnabled(Boolean(draft.pollEnabled));
+      setPollQuestion(draft.pollQuestion || "");
+      setPollOptions(
+        Array.isArray(draft.pollOptions) && draft.pollOptions.length >= 2
+          ? draft.pollOptions
+          : ["", ""]
+      );
+      setPollDurationHours(
+        typeof draft.pollDurationHours === "number" ? draft.pollDurationHours : 24
+      );
+      setScheduleEnabled(Boolean(draft.scheduleEnabled));
+      setScheduledAt(draft.scheduledAt || "");
+      setRestoreError(errorMessage || "Upload failed. Please fix and try again.");
+      setMobileStep(restoredFiles.length > 0 ? 2 : 1);
+      skipDraftRestoreRef.current = true;
+      setOpen(true);
+    };
+
+    window.addEventListener("nova:edit-failed-upload", handleEditFailed);
+    return () => window.removeEventListener("nova:edit-failed-upload", handleEditFailed);
+  }, [allowErrorRestore, setOpen]);
 
   // Auto-save caption draft while typing (debounced)
   useEffect(() => {
@@ -449,6 +503,7 @@ const CreatePost = ({ open, setOpen }) => {
       clearPostDraft(user._id);
     }
     setLoading(false);
+    setRestoreError("");
     setActiveUploadId(null);
     activeUploadIdRef.current = null;
     setDragging(false);
@@ -627,6 +682,30 @@ const CreatePost = ({ open, setOpen }) => {
         fd.append("scheduledFor", dt.toISOString());
       }
 
+      // Keep a full snapshot so if the upload fails after minimizing (e.g. invalid schedule time),
+      // the user can tap "Edit" on the upload pill, fix the issue, and re-share without losing anything.
+      const draftSnapshot = {
+        files: files.map((item) => ({
+          id: item.id,
+          file: item.file,
+          originalFile: item.originalFile || null,
+          isVideo: item.isVideo,
+          name: item.name,
+          editSettings: item.editSettings || null,
+        })),
+        caption,
+        taggedUsers,
+        collaborators,
+        pollEnabled,
+        pollQuestion,
+        pollOptions,
+        pollDurationHours,
+        scheduleEnabled,
+        scheduledAt,
+      };
+
+      setRestoreError("");
+
       // Stay in CreatePost showing live progress % + a Minimize button so the user
       // can either wait right here or send the upload to the background pill.
       const thumbItem = files.find((item) => !item.isVideo) || null;
@@ -635,6 +714,7 @@ const CreatePost = ({ open, setOpen }) => {
         itemCount: files.length,
         isScheduled: scheduleEnabled,
         thumbFile: thumbItem?.file || null,
+        draftSnapshot,
         dispatch,
         onComplete: () => {
           activeUploadIdRef.current = null;
@@ -643,9 +723,10 @@ const CreatePost = ({ open, setOpen }) => {
           setOpen(false);
           resetForm(true);
         },
-        onError: () => {
+        onError: (errMsg) => {
           activeUploadIdRef.current = null;
           setActiveUploadId(null);
+          setRestoreError(errMsg || "Upload failed. Please fix and try again.");
           setLoading(false);
         },
       });
@@ -1093,6 +1174,28 @@ const CreatePost = ({ open, setOpen }) => {
 
               {/* Scrollable Right Area (mobile uses flex-col ordering so Caption is ALWAYS on top!) */}
               <div className="flex-1 overflow-y-auto p-3.5 md:p-4 flex flex-col gap-2.5 md:gap-4 md:pr-3 custom-scrollbar max-md:pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))]">
+                {/* ── Failed upload error alert banner (when reopened to fix schedule/poll/etc.) ── */}
+                {restoreError && (
+                  <div className="order-0 flex items-start gap-2.5 px-3 py-2.5 rounded-2xl bg-rose-500/12 border border-rose-500/35 text-rose-300 text-xs shrink-0">
+                    <AlertCircle className="size-4 shrink-0 mt-0.5 text-rose-400" />
+                    <div className="flex-1 min-w-0">
+                      <p className="font-semibold text-rose-200 leading-tight">
+                        Couldn't share post
+                      </p>
+                      <p className="mt-0.5 text-[11px] leading-snug text-rose-300/95">
+                        {restoreError}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setRestoreError("")}
+                      className="size-6 rounded-full flex items-center justify-center text-rose-300/80 hover:text-white hover:bg-rose-500/20 shrink-0 cursor-pointer"
+                      aria-label="Dismiss error"
+                    >
+                      <X size={13} />
+                    </button>
+                  </div>
+                )}
                 {/* ── COLLABORATE / CO-AUTHOR ("is with") ── */}
                 {/* Desktop: above caption card | Mobile: compact single-line row BELOW caption */}
                 <div className="order-3 md:order-1 md:p-3.5 rounded-2xl bg-[var(--surface-2)]/60 md:bg-[var(--surface-2)]/70 border border-[var(--border)] md:space-y-2.5 max-md:px-3.5 max-md:py-3">
