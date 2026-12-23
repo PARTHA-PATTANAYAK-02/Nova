@@ -570,7 +570,7 @@ const MobileBottomNav = () => {
               }}
               aria-label="Quick Search"
               title="Quick Search"
-              className="relative w-full h-14 flex flex-col items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-all duration-200 active:scale-90 outline-none focus:outline-none focus-visible:outline-none [-webkit-tap-highlight-color:transparent] cursor-pointer"
+              className="relative w-full h-14 flex flex-col items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-all duration-200 active:scale-90 outline-none focus:outline-none focus-visible:outline-none focus-visible:!shadow-none [-webkit-tap-highlight-color:transparent] cursor-pointer"
             >
               <Search className="size-5" strokeWidth={2} />
             </button>
@@ -733,7 +733,7 @@ const NavBtn = ({ to, active, icon, label, onClick }) => {
         className={`
           relative w-full h-14 flex flex-col items-center justify-center
           transition-all duration-200 active:scale-90
-          outline-none focus:outline-none focus-visible:outline-none [-webkit-tap-highlight-color:transparent] cursor-pointer
+          outline-none focus:outline-none focus-visible:outline-none focus-visible:!shadow-none [-webkit-tap-highlight-color:transparent] cursor-pointer
           ${active ? "text-[var(--primary)]" : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"}
         `}
       >

@@ -164,7 +164,7 @@ const CommandPalette = () => {
               onValueChange={setQuery}
               placeholder="Jump to page, search people, #tag, or switch theme…"
               autoFocus
-              className="flex-1 bg-transparent text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none border-none"
+              className="flex-1 bg-transparent text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none border-none !ring-0 !shadow-none focus:!outline-none focus:!ring-0 focus:!shadow-none focus-visible:!outline-none focus-visible:!ring-0 focus-visible:!shadow-none"
             />
             <kbd className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-[var(--surface-2)] text-[var(--muted-foreground)] border border-[var(--border)]">
               ESC
