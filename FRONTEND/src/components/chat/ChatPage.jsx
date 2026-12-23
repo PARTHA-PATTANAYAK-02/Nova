@@ -184,6 +184,25 @@ const formatLastMessageTime = (dateStr) => {
   return d.toLocaleDateString([], { month: "short", day: "numeric" });
 };
 
+const pushChatHistoryEntry = (view) => {
+  const currentState = window.history.state;
+  window.history.pushState(
+    {
+      ...(currentState && typeof currentState === "object" ? currentState : {}),
+      novaChatView: view,
+    },
+    "",
+  );
+};
+
+const clearRouterLocationState = () => {
+  const currentState = window.history.state;
+  const nextState =
+    currentState && typeof currentState === "object" ? { ...currentState } : {};
+  delete nextState.usr;
+  window.history.replaceState(nextState, "", window.location.pathname);
+};
+
 const ChatPage = () => {
   const { user, suggestedUsers, selectedUser } = useSelector((s) => s.auth);
   const { onlineUsers, messages, pinnedMessage, typingUsers } = useSelector((s) => s.chat);
@@ -785,7 +804,7 @@ const ChatPage = () => {
     const isMobile = window.innerWidth < 768;
     if (isMobile) {
       if (!isConversationPushedRef.current) {
-        window.history.pushState({ novaChatView: "nova-ai" }, "");
+        pushChatHistoryEntry("nova-ai");
         isConversationPushedRef.current = true;
       }
       setShowContacts(false);
@@ -817,7 +836,7 @@ const ChatPage = () => {
       const isMobile = window.innerWidth < 768;
       if (isMobile) {
         if (!isConversationPushedRef.current) {
-          window.history.pushState({ novaChatView: "conversation" }, "");
+          pushChatHistoryEntry("conversation");
           isConversationPushedRef.current = true;
         }
         setShowContacts(false);
@@ -843,7 +862,7 @@ const ChatPage = () => {
     if (selectedUser) {
       const isMobile = window.innerWidth < 768;
       if (isMobile && !isConversationPushedRef.current) {
-        window.history.pushState({ novaChatView: "conversation" }, "");
+        pushChatHistoryEntry("conversation");
         isConversationPushedRef.current = true;
       }
       setShowContacts(false);
@@ -857,12 +876,12 @@ const ChatPage = () => {
       const isMobile = window.innerWidth < 768;
       if (isMobile) {
         if (!isConversationPushedRef.current) {
-          window.history.pushState({ novaChatView: "conversation" }, "");
+          pushChatHistoryEntry("conversation");
           isConversationPushedRef.current = true;
         }
         setShowContacts(false);
       }
-      window.history.replaceState({}, "", window.location.pathname);
+      clearRouterLocationState();
     }
   }, [dispatch, location.state, user?.following]);
 

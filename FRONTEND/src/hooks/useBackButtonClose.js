@@ -85,4 +85,9 @@ export const useBackButtonClose = (open, onClose) => {
   }, [open]);
 };
 
+export const BackButtonCloseOnMount = ({ onClose }) => {
+  useBackButtonClose(true, onClose);
+  return null;
+};
+
 export default useBackButtonClose;

@@ -1,6 +1,6 @@
 import React, { useEffect } from "react";
 import Feed from "@/components/feed/Feed";
-import { Outlet, useLocation } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import RightSidebar from "@/components/layout/RightSidebar";
 import useGetAllPost from "@/hooks/useGetAllPost";
 import useGetSuggestedUsers from "@/hooks/useGetSuggestedUsers";
@@ -13,18 +13,24 @@ const Home = () => {
   const postsState = useGetAllPost();
   useGetSuggestedUsers();
   const location = useLocation();
+  const navigate = useNavigate();
   const dispatch = useDispatch();
   const { posts } = useSelector((s) => s.post);
-
 
   useEffect(() => {
     const postId = location.state?.notificationPostId;
     if (!postId) return;
 
+    const clearNotificationPostState = () => {
+      const state = { ...(location.state || {}) };
+      delete state.notificationPostId;
+      navigate(location.pathname, { replace: true, state });
+    };
+
     const cached = posts.find((item) => item._id === postId);
     if (cached?.comments) {
       dispatch(setSelectedPost(cached));
-      window.history.replaceState({}, document.title, window.location.pathname);
+      clearNotificationPostState();
       return;
     }
 
@@ -35,18 +41,14 @@ const Home = () => {
         if (!cancelled && res.data.success && res.data.post) {
           dispatch(updatePost(res.data.post));
           dispatch(setSelectedPost(res.data.post));
-          window.history.replaceState(
-            {},
-            document.title,
-            window.location.pathname,
-          );
+          clearNotificationPostState();
         }
       })
       .catch(() => undefined);
     return () => {
       cancelled = true;
     };
-  }, [dispatch, location.state, posts]);
+  }, [dispatch, location.pathname, location.state, navigate, posts]);
 
   return (
     <div className="flex min-h-dvh w-full">
