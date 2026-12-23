@@ -53,6 +53,7 @@ import NovaQRCodeModal from "@/components/common/NovaQRCodeModal";
 import SaveToCollectionModal from "@/components/feed/SaveToCollectionModal";
 import QuotePostModal from "@/components/feed/QuotePostModal";
 import PostLightboxModal from "@/components/feed/PostLightboxModal";
+import PostPollCard from "@/components/feed/PostPollCard";
 import { useDispatch, useSelector } from "react-redux";
 import axios from "axios";
 import { toast } from "sonner";
@@ -1832,6 +1833,11 @@ const Post = ({ post }) => {
               <RichText text={post.caption} className="text-[var(--foreground)]/85" />
             )}
           </p>
+        )}
+
+        {/* interactive poll */}
+        {post?.poll?.options?.length >= 2 && (
+          <PostPollCard post={post} className="mt-2.5" />
         )}
 
         {/* view comments */}

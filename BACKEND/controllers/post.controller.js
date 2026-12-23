@@ -13,6 +13,53 @@ import {
 
 // Emit the fully populated post to every connected user so all open feeds,
 // comment dialogs and notification deep-links stay up to date in real time.
+export const voteOnPoll = async (req, res) => {
+  try {
+    const postId = req.params.id;
+    const userId = req.id?.toString();
+    const optionIndex = Number(req.body?.optionIndex);
+
+    if (!Number.isInteger(optionIndex) || optionIndex < 0) {
+      return res.status(400).json({ success: false, message: "Invalid poll option." });
+    }
+
+    const post = await Post.findById(postId);
+    if (!post || !post.poll || !Array.isArray(post.poll.options) || post.poll.options.length < 2) {
+      return res.status(404).json({ success: false, message: "Poll not found on this post." });
+    }
+
+    if (post.poll.expiresAt && Date.now() > new Date(post.poll.expiresAt).getTime()) {
+      return res.status(400).json({ success: false, message: "This poll has ended." });
+    }
+
+    if (optionIndex >= post.poll.options.length) {
+      return res.status(400).json({ success: false, message: "Poll option out of range." });
+    }
+
+    const alreadyVoted = post.poll.options.some((opt) =>
+      (opt.votes || []).some((v) => v?.toString() === userId)
+    );
+    if (alreadyVoted) {
+      return res.status(400).json({ success: false, message: "You have already voted on this poll." });
+    }
+
+    post.poll.options[optionIndex].votes.push(req.id);
+    post.markModified("poll");
+    await post.save();
+
+    await emitPostUpdated(post._id);
+
+    return res.status(200).json({
+      success: true,
+      message: "Vote recorded!",
+      poll: post.poll,
+    });
+  } catch (error) {
+    console.error("voteOnPoll error:", error);
+    return res.status(500).json({ success: false, message: "Unable to record your vote." });
+  }
+};
+
 export const emitPostUpdated = async (postId) => {
   try {
     const post = await Post.findById(postId)
@@ -171,6 +218,36 @@ export const addNewPost = async (req, res) => {
       });
     }
 
+    let parsedPoll = null;
+    if (req.body.poll) {
+      try {
+        const rawPoll =
+          typeof req.body.poll === "string"
+            ? JSON.parse(req.body.poll)
+            : req.body.poll;
+        const question = typeof rawPoll?.question === "string" ? rawPoll.question.trim().slice(0, 180) : "";
+        const rawOptions = Array.isArray(rawPoll?.options) ? rawPoll.options : [];
+        const cleanOptions = rawOptions
+          .map((opt) => (typeof opt === "string" ? opt : opt?.text || "").trim().slice(0, 80))
+          .filter(Boolean);
+        const uniqueOptions = [...new Set(cleanOptions)].slice(0, 4);
+
+        if (uniqueOptions.length >= 2) {
+          const allowedHours = [24, 72, 168];
+          const hours = allowedHours.includes(Number(rawPoll?.durationHours))
+            ? Number(rawPoll.durationHours)
+            : null;
+          parsedPoll = {
+            question,
+            options: uniqueOptions.map((text) => ({ text, votes: [] })),
+            expiresAt: hours ? new Date(Date.now() + hours * 60 * 60 * 1000) : null,
+          };
+        }
+      } catch (pollErr) {
+        console.error("Failed to parse poll:", pollErr);
+      }
+    }
+
     const firstItem = uploadedMedia[0];
     const post = await Post.create({
       caption,
@@ -181,6 +258,7 @@ export const addNewPost = async (req, res) => {
       author: authorId,
       collaborators: validatedCollaborators,
       taggedUsers: validatedTaggedUsers,
+      ...(parsedPoll ? { poll: parsedPoll } : {}),
     });
 
     const user = await User.findById(authorId);

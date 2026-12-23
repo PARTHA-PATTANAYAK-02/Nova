@@ -43,6 +43,7 @@ import MainLayout from "@/components/layout/MainLayout";
 import NovaQRCodeModal from "@/components/common/NovaQRCodeModal";
 import SaveToCollectionModal from "@/components/feed/SaveToCollectionModal";
 import AiCommentSuggestions from "@/components/comments/AiCommentSuggestions";
+import PostPollCard from "@/components/feed/PostPollCard";
 
 const formatTimeAgo = (iso) => {
   if (!iso) return "";
@@ -849,6 +850,11 @@ const PostDetailPage = () => {
                   </p>
                 </div>
               </div>
+            )}
+
+            {/* Interactive Poll */}
+            {post?.poll?.options?.length >= 2 && (
+              <PostPollCard post={post} />
             )}
 
             {/* Comments List */}

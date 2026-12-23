@@ -1148,11 +1148,18 @@ export async function renderProfileCardToCanvas(canvas, options) {
   if (website) {
     cursorY += 28;
     ctx.font = `600 23px ${FONT_STACK}`;
-    let displaySite = website;
-    const maxSiteW = contentW - 84;
-    while (displaySite.length > 6 && ctx.measureText(displaySite).width > maxSiteW) {
-      displaySite = `${displaySite.slice(0, -2)}…`;
-    }
+    const lowerSite = website.toLowerCase();
+    const displaySite = lowerSite.includes("portfolio")
+      ? "Portfolio"
+      : lowerSite.includes("linktr.ee")
+        ? "Linktree"
+        : lowerSite.includes("behance.")
+          ? "Behance"
+          : lowerSite.includes("dribbble.")
+            ? "Dribbble"
+            : lowerSite.includes("medium.")
+              ? "Medium"
+              : "Website";
     const label = `🔗  ${displaySite}`;
     const pillW = Math.min(contentW, ctx.measureText(label).width + 54);
     const pillH = 48;

@@ -48,6 +48,7 @@ import {
   Tag,
   Users,
   UserMinus,
+  BarChart3,
 } from "lucide-react";
 import {
   QrCodeIcon,
@@ -80,6 +81,7 @@ import AnimatedIcon from "@/components/common/AnimatedIcon";
 import SavedCollectionsSection from "@/components/profile/SavedCollectionsSection";
 import NovaQRCodeModal from "@/components/common/NovaQRCodeModal";
 import StoryCardModal from "@/components/feed/StoryCardModal";
+import CreatorInsightsModal from "@/components/profile/CreatorInsightsModal";
 import {
   Dialog,
   DialogContent,
@@ -164,6 +166,7 @@ const Profile = () => {
   });
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [storyCardOpen, setStoryCardOpen] = useState(false);
+  const [insightsOpen, setInsightsOpen] = useState(false);
 
   /* ═══ Highlights State ═══ */
   const [highlights, setHighlights] = useState([]);
@@ -596,6 +599,15 @@ const Profile = () => {
             <>
               <button
                 type="button"
+                onClick={() => setInsightsOpen(true)}
+                className="nova-profile__hero-btn group"
+                title="Creator Insights"
+                aria-label="Open Creator Insights"
+              >
+                <BarChart3 className="size-4 text-emerald-400 group-hover:scale-110 transition-transform" />
+              </button>
+              <button
+                type="button"
                 onClick={() => setStoryCardOpen(true)}
                 className="nova-profile__hero-btn group"
                 title="Create Profile Story Card"
@@ -848,24 +860,40 @@ const Profile = () => {
                     <span>{userProfile.country}</span>
                   </span>
                 )}
-                {userProfile?.website && (
-                  <a
-                    href={userProfile.website.startsWith("http") ? userProfile.website : `https://${userProfile.website}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="nova-profile__link"
-                  >
-                    <AnimatedIcon
-                      icon={AnimatedLinkIcon}
-                      size={12}
-                      className="shrink-0"
-                      parentSelector=".nova-profile__link"
-                    />
-                    <span className="truncate">
-                      {userProfile.website.replace(/^https?:\/\//, "")}
-                    </span>
-                  </a>
-                )}
+                {userProfile?.website && (() => {
+                  const fullHref = userProfile.website.startsWith("http")
+                    ? userProfile.website
+                    : `https://${userProfile.website}`;
+                  const lower = userProfile.website.toLowerCase();
+                  const websiteLabel = lower.includes("portfolio")
+                    ? "Portfolio"
+                    : lower.includes("linktr.ee")
+                      ? "Linktree"
+                      : lower.includes("behance.")
+                        ? "Behance"
+                        : lower.includes("dribbble.")
+                          ? "Dribbble"
+                          : lower.includes("medium.")
+                            ? "Medium"
+                            : "Website";
+                  return (
+                    <a
+                      href={fullHref}
+                      target="_blank"
+                      rel="noreferrer"
+                      title={userProfile.website.replace(/^https?:\/\//i, "")}
+                      className="nova-profile__link flex items-center gap-1 hover:text-primary transition-colors"
+                    >
+                      <AnimatedIcon
+                        icon={AnimatedLinkIcon}
+                        size={12}
+                        className="shrink-0"
+                        parentSelector=".nova-profile__link"
+                      />
+                      <span>{websiteLabel}</span>
+                    </a>
+                  );
+                })()}
                 {/* Featured Social Links (Selected 1 or 2 platforms) */}
                 {Array.isArray(userProfile?.featuredSocialPlatforms) &&
                   userProfile.featuredSocialPlatforms.map((platform) => {
@@ -1866,6 +1894,15 @@ const Profile = () => {
         profile={userProfile}
         postUrl={`${window.location.origin}/profile/${userProfile?.username || userProfile?._id}`}
       />
+
+      {/* ══════════════ CREATOR INSIGHTS MODAL ══════════════ */}
+      {isLoggedInUserProfile && (
+        <CreatorInsightsModal
+          isOpen={insightsOpen}
+          onClose={() => setInsightsOpen(false)}
+          userProfile={userProfile}
+        />
+      )}
     </div>
   );
 };

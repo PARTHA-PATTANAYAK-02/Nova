@@ -22,6 +22,7 @@ import {
   generateAICommentsController,
   untagMeFromPost,
   getMyTaggedPosts,
+  voteOnPoll,
 } from "../controllers/post.controller.js";
 
 const router = express.Router();
@@ -48,6 +49,7 @@ router.route("/delete/:id").delete(isAuthenticated, deletePost);
 router.route("/tagged/me").get(isAuthenticated, getMyTaggedPosts);
 router.route("/:id/bookmark").get(isAuthenticated, bookmarkPost);
 router.route("/:id/untag").post(isAuthenticated, untagMeFromPost);
+router.route("/:id/poll/vote").post(isAuthenticated, voteOnPoll);
 router.route("/:id").get(isAuthenticated, getPostById);
 
 export default router;

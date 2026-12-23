@@ -25,6 +25,16 @@ const postSchema = new mongoose.Schema({
       mediaIndex: { type: Number, default: 0 },
     },
   ],
+  poll: {
+    question: { type: String, default: "" },
+    options: [
+      {
+        text: { type: String, required: true },
+        votes: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+      },
+    ],
+    expiresAt: { type: Date, default: null },
+  },
 }, { timestamps: true });
 
 postSchema.index({ createdAt: -1 });

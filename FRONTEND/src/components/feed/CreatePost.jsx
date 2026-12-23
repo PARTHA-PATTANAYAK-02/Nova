@@ -24,11 +24,13 @@ import {
   Search,
   Users,
   UserPlus,
+  BarChart2,
 } from "lucide-react";
 import { TagIcon } from "@animateicons/react/lucide";
 import AnimatedIcon from "@/components/common/AnimatedIcon";
 import MentionAutocomplete, { useMentionAutocomplete } from "@/components/common/MentionAutocomplete";
 import VoiceDictationButton from "@/components/common/VoiceDictationButton";
+import PhotoEditorModal from "@/components/feed/PhotoEditorModal";
 import { toast } from "sonner";
 import axios from "axios";
 import { useDispatch, useSelector } from "react-redux";
@@ -69,6 +71,13 @@ const CreatePost = ({ open, setOpen }) => {
   // Tagging states
   const [taggedUsers, setTaggedUsers] = useState([]); // [{ user: { _id, username, fullName, profilePicture }, x, y, mediaIndex }]
   const [tagModalOpen, setTagModalOpen] = useState(false);
+  const [editorOpen, setEditorOpen] = useState(false);
+
+  // Poll builder states
+  const [pollEnabled, setPollEnabled] = useState(false);
+  const [pollQuestion, setPollQuestion] = useState("");
+  const [pollOptions, setPollOptions] = useState(["", ""]);
+  const [pollDurationHours, setPollDurationHours] = useState(24);
   const [pendingTagCoords, setPendingTagCoords] = useState(null);
   const [tagSearchQuery, setTagSearchQuery] = useState("");
   const [userSearchResults, setUserSearchResults] = useState([]);
@@ -332,6 +341,9 @@ const CreatePost = ({ open, setOpen }) => {
     setFiles((prev) => {
       const target = prev.find((item) => item.id === idToRemove);
       if (target?.url) URL.revokeObjectURL(target.url);
+      if (target?.originalUrl && target.originalUrl !== target.url) {
+        URL.revokeObjectURL(target.originalUrl);
+      }
       const next = prev.filter((item) => item.id !== idToRemove);
       if (activeIdx >= next.length) {
         setActiveIdx(Math.max(0, next.length - 1));
@@ -343,11 +355,38 @@ const CreatePost = ({ open, setOpen }) => {
   const clearAllFiles = () => {
     files.forEach((f) => {
       if (f.url) URL.revokeObjectURL(f.url);
+      if (f.originalUrl && f.originalUrl !== f.url) {
+        URL.revokeObjectURL(f.originalUrl);
+      }
     });
     setFiles([]);
     setActiveIdx(0);
+    setEditorOpen(false);
     if (fileInputRef.current) fileInputRef.current.value = "";
     if (addMoreInputRef.current) addMoreInputRef.current.value = "";
+  };
+
+  const handleApplyPhotoEdit = ({ file: editedFile, url: editedUrl, edit }) => {
+    setFiles((prev) =>
+      prev.map((item, idx) => {
+        if (idx !== activeIdx) return item;
+        const originalFile = item.originalFile || item.file;
+        const originalUrl = item.originalUrl || item.url;
+        // Revoke previous edited blob URL (keep originalUrl alive for non-destructive re-edits)
+        if (item.url && item.url !== originalUrl) {
+          URL.revokeObjectURL(item.url);
+        }
+        return {
+          ...item,
+          file: editedFile,
+          url: editedUrl,
+          name: editedFile.name,
+          originalFile,
+          originalUrl,
+          editSettings: edit,
+        };
+      })
+    );
   };
 
   const fileChangeHandler = (e) => {
@@ -391,6 +430,10 @@ const CreatePost = ({ open, setOpen }) => {
     setAiPanelOpen(false);
     setAiSuggestion(null);
     setAiCustomPrompt("");
+    setPollEnabled(false);
+    setPollQuestion("");
+    setPollOptions(["", ""]);
+    setPollDurationHours(24);
     setTaggedUsers([]);
     setPendingTagCoords(null);
     setTagModalOpen(false);
@@ -504,6 +547,27 @@ const CreatePost = ({ open, setOpen }) => {
         fd.append(
           "collaborators",
           JSON.stringify(collaborators.map((c) => c._id || c.id))
+        );
+      }
+
+      // Append optional interactive poll
+      if (pollEnabled) {
+        const cleanOpts = pollOptions
+          .map((o) => o.trim())
+          .filter(Boolean);
+        const uniqueOpts = [...new Set(cleanOpts)];
+        if (uniqueOpts.length < 2) {
+          toast.error("Please add at least 2 unique poll options (or turn off Poll).");
+          setLoading(false);
+          return;
+        }
+        fd.append(
+          "poll",
+          JSON.stringify({
+            question: pollQuestion.trim(),
+            options: uniqueOpts.slice(0, 4),
+            durationHours: pollDurationHours || null,
+          })
         );
       }
 
@@ -660,25 +724,43 @@ const CreatePost = ({ open, setOpen }) => {
                       <X size={14} strokeWidth={2.2} />
                     </button>
 
-                    {/* Tag People Pill Button on Preview */}
+                    {/* Tag People & Edit Photo Pill Buttons on Preview */}
                     {!currentMedia.isVideo && (
-                      <button
-                        type="button"
-                        title="Tag People"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setPendingTagCoords({ x: 50, y: 50 });
-                          setTagModalOpen(true);
-                        }}
-                        className="absolute bottom-3 left-3 z-20 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/75 hover:bg-black/95 backdrop-blur-md border border-white/25 text-white text-[11px] font-semibold shadow-lg transition-all active:scale-95 cursor-pointer"
-                      >
-                        <AnimatedIcon icon={TagIcon} size={13} className="text-pink-400" />
-                        <span>
-                          {taggedUsers.filter((t) => t.mediaIndex === activeIdx).length > 0
-                            ? `${taggedUsers.filter((t) => t.mediaIndex === activeIdx).length} Tagged`
-                            : "Tap photo to tag"}
-                        </span>
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          title="Tag People"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setPendingTagCoords({ x: 50, y: 50 });
+                            setTagModalOpen(true);
+                          }}
+                          className="absolute bottom-3 left-3 z-20 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/75 hover:bg-black/95 backdrop-blur-md border border-white/25 text-white text-[11px] font-semibold shadow-lg transition-all active:scale-95 cursor-pointer"
+                        >
+                          <AnimatedIcon icon={TagIcon} size={13} className="text-pink-400" />
+                          <span>
+                            {taggedUsers.filter((t) => t.mediaIndex === activeIdx).length > 0
+                              ? `${taggedUsers.filter((t) => t.mediaIndex === activeIdx).length} Tagged`
+                              : "Tap photo to tag"}
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          title="Edit photo (filters, adjust & crop)"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditorOpen(true);
+                          }}
+                          className="absolute bottom-3 right-3 z-20 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/75 hover:bg-black/95 backdrop-blur-md border border-white/25 text-white text-[11px] font-semibold shadow-lg transition-all active:scale-95 cursor-pointer"
+                        >
+                          <Wand2 size={13} className="text-cyan-400" />
+                          <span>{currentMedia.editSettings ? "Edited" : "Filters & Crop"}</span>
+                          {currentMedia.editSettings && (
+                            <span className="size-1.5 rounded-full bg-cyan-400" />
+                          )}
+                        </button>
+                      </>
                     )}
 
                     {/* Carousel Arrow Navigation */}
@@ -1150,6 +1232,114 @@ const CreatePost = ({ open, setOpen }) => {
                     )}
                   </div>
                 )}
+
+                {/* ── OPTIONAL INTERACTIVE POLL BUILDER ── */}
+                <div className="p-3 rounded-2xl bg-[var(--surface-2)]/60 border border-[var(--border)] space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--foreground)]">
+                      <BarChart2 size={13} className="text-[var(--primary)]" />
+                      <span>Add Interactive Poll</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setPollEnabled((v) => !v)}
+                      className={`relative w-10 h-5.5 rounded-full transition-colors cursor-pointer ${
+                        pollEnabled ? "bg-[var(--primary)]" : "bg-[var(--surface-3)] border border-[var(--border)]"
+                      }`}
+                      aria-label="Toggle poll"
+                    >
+                      <span
+                        className={`block size-4 rounded-full bg-white shadow transition-transform ${
+                          pollEnabled ? "translate-x-5" : "translate-x-0.5"
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  {pollEnabled && (
+                    <div className="space-y-2 pt-1">
+                      <input
+                        type="text"
+                        maxLength={180}
+                        value={pollQuestion}
+                        onChange={(e) => setPollQuestion(e.target.value)}
+                        placeholder="Ask a question (optional)…"
+                        className="w-full px-3 py-2 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-xs text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)]"
+                      />
+
+                      <div className="space-y-1.5">
+                        {pollOptions.map((opt, idx) => (
+                          <div key={idx} className="flex items-center gap-1.5">
+                            <input
+                              type="text"
+                              maxLength={80}
+                              value={opt}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setPollOptions((prev) =>
+                                  prev.map((item, i) => (i === idx ? val : item))
+                                );
+                              }}
+                              placeholder={`Option ${idx + 1}`}
+                              className="flex-1 px-3 py-1.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-xs text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)]"
+                            />
+                            {pollOptions.length > 2 && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPollOptions((prev) => prev.filter((_, i) => i !== idx))
+                                }
+                                className="size-7 rounded-lg flex items-center justify-center text-[var(--muted-foreground)] hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                                aria-label="Remove option"
+                              >
+                                <X size={13} />
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-0.5 flex-wrap">
+                        {pollOptions.length < 4 ? (
+                          <button
+                            type="button"
+                            onClick={() => setPollOptions((prev) => [...prev, ""])}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--primary)]/50 text-[11px] font-semibold text-[var(--foreground)] cursor-pointer"
+                          >
+                            <Plus size={11} />
+                            <span>Add option</span>
+                          </button>
+                        ) : (
+                          <span className="text-[10.5px] text-[var(--muted-foreground)]">
+                            Max 4 options
+                          </span>
+                        )}
+
+                        <div className="flex items-center gap-1">
+                          {[
+                            { val: 24, label: "24h" },
+                            { val: 72, label: "3d" },
+                            { val: 168, label: "7d" },
+                            { val: 0, label: "∞" },
+                          ].map((d) => (
+                            <button
+                              key={d.val}
+                              type="button"
+                              onClick={() => setPollDurationHours(d.val)}
+                              className={`px-2 py-0.5 rounded-full text-[10.5px] font-semibold border cursor-pointer transition-all ${
+                                pollDurationHours === d.val
+                                  ? "bg-[var(--primary)]/15 border-[var(--primary)] text-[var(--primary)]"
+                                  : "bg-[var(--surface)] border-[var(--border)] text-[var(--muted-foreground)]"
+                              }`}
+                            >
+                              {d.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* Sticky Footer Bar */}
@@ -1378,6 +1568,16 @@ const CreatePost = ({ open, setOpen }) => {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* ══════════════ IN-APP PHOTO EDITOR (FILTERS / ADJUST / CROP) ══════════════ */}
+      <PhotoEditorModal
+        isOpen={editorOpen && Boolean(currentMedia && !currentMedia.isVideo)}
+        onClose={() => setEditorOpen(false)}
+        imageUrl={currentMedia?.originalUrl || currentMedia?.url}
+        fileName={currentMedia?.name || "photo.jpg"}
+        initialEdit={currentMedia?.editSettings || null}
+        onApply={handleApplyPhotoEdit}
+      />
     </>
   );
 };
