@@ -59,6 +59,9 @@ const CreatePost = ({ open, setOpen }) => {
   const [activeIdx, setActiveIdx] = useState(0);
   const [caption, setCaption] = useState("");
   const [draftRestored, setDraftRestored] = useState(false);
+  // Mobile 2-step composer (1 = Media, 2 = Caption & Options); desktop stays split-view
+  const [mobileStep, setMobileStep] = useState(1);
+
   const [loading, setLoading] = useState(false);
   const [dragging, setDragging] = useState(false);
 
@@ -432,6 +435,7 @@ const CreatePost = ({ open, setOpen }) => {
     }
     setLoading(false);
     setDragging(false);
+    setMobileStep(1);
     setAiPanelOpen(false);
     setAiSuggestion(null);
     setAiCustomPrompt("");
@@ -452,11 +456,12 @@ const CreatePost = ({ open, setOpen }) => {
 
   const handleClose = (published = false) => {
     if (loading || generatingAi) return;
-    if (!published && user?._id) {
+    const isPublished = published === true;
+    if (!isPublished && user?._id) {
       savePostDraft(user._id, caption);
     }
     setOpen(false);
-    resetForm(published === true);
+    resetForm(isPublished);
   };
 
   const handleGenerateAiCaption = async (toneOverride) => {
@@ -621,17 +626,88 @@ const CreatePost = ({ open, setOpen }) => {
     <>
       <Dialog open={open} onOpenChange={(val) => (!val ? handleClose() : null)}>
         <DialogContent
-          className="p-0 overflow-hidden w-full max-w-[96vw] sm:max-w-[90vw] md:max-w-4xl lg:max-w-5xl h-[92dvh] max-h-[760px] flex flex-col rounded-3xl bg-[var(--surface)] border border-[var(--border)] shadow-[0_32px_80px_-24px_rgba(0,0,0,.5),0_8px_30px_-10px_var(--glow)] select-none"
+          className="p-0 overflow-hidden w-full max-md:inset-0 max-md:m-0 max-md:max-w-none max-md:w-screen max-md:h-[100dvh] max-md:max-h-none max-md:rounded-none max-md:border-0 max-md:shadow-none md:max-w-4xl lg:max-w-5xl md:h-[92dvh] md:max-h-[760px] md:rounded-3xl md:border md:border-[var(--border)] md:shadow-[0_32px_80px_-24px_rgba(0,0,0,.5),0_8px_30px_-10px_var(--glow)] flex flex-col bg-[var(--surface)] select-none"
           showCloseButton={false}
+          onOpenAutoFocus={(e) => e.preventDefault()}
           onInteractOutside={(e) => {
-            if (loading || generatingAi) e.preventDefault();
+            if (loading || generatingAi || editorOpen) e.preventDefault();
+          }}
+          onPointerDownOutside={(e) => {
+            if (loading || generatingAi || editorOpen) e.preventDefault();
+          }}
+          onFocusOutside={(e) => {
+            if (loading || generatingAi || editorOpen) e.preventDefault();
           }}
           onEscapeKeyDown={(e) => {
-            if (loading || generatingAi) e.preventDefault();
+            if (loading || generatingAi || editorOpen) e.preventDefault();
           }}
         >
-          {/* Header */}
-          <div className="flex items-center justify-between px-5 py-3.5 border-b border-[var(--border)] shrink-0 bg-[var(--surface)]">
+          {/* ── Mobile Sticky Instagram-style Header ── */}
+          <div className="md:hidden flex items-center justify-between h-14 px-3 border-b border-[var(--border)] shrink-0 bg-[var(--surface)]">
+            <div className="w-20 flex items-center justify-start">
+              {mobileStep === 2 ? (
+                <button
+                  type="button"
+                  onClick={() => setMobileStep(1)}
+                  disabled={loading || generatingAi}
+                  className="size-9 rounded-full flex items-center justify-center text-[var(--foreground)] hover:bg-[var(--surface-2)] active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+                  aria-label="Back to media"
+                >
+                  <ChevronLeft size={22} strokeWidth={2.2} />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => handleClose()}
+                  disabled={loading || generatingAi}
+                  className="size-9 rounded-full flex items-center justify-center text-[var(--foreground)] hover:bg-[var(--surface-2)] active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+                  aria-label="Close composer"
+                >
+                  <X size={21} strokeWidth={2.2} />
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-col items-center min-w-0">
+              <span className="text-[15px] font-bold tracking-tight text-[var(--foreground)] leading-tight">
+                {mobileStep === 1 ? "New post" : "Write & Share"}
+              </span>
+              {files.length > 1 && (
+                <span className="text-[10.5px] font-medium text-[var(--muted-foreground)] leading-tight">
+                  {files.length} of {MAX_FILES} items
+                </span>
+              )}
+            </div>
+
+            <div className="w-20 flex items-center justify-end">
+              {mobileStep === 1 ? (
+                <button
+                  type="button"
+                  onClick={() => setMobileStep(2)}
+                  disabled={files.length === 0 || loading}
+                  className="px-3.5 py-1.5 rounded-full bg-grad-btn text-white text-[13px] font-semibold shadow-sm active:scale-95 transition-all cursor-pointer disabled:opacity-35 disabled:pointer-events-none"
+                >
+                  Next
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={createPostHandler}
+                  disabled={loading || files.length === 0}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-grad-btn text-white text-[13px] font-semibold shadow-sm active:scale-95 transition-all cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
+                >
+                  {loading ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <span>{scheduleEnabled ? "Schedule" : "Share"}</span>
+                  )}
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* ── Desktop Header (untouched) ── */}
+          <div className="hidden md:flex items-center justify-between px-5 py-3.5 border-b border-[var(--border)] shrink-0 bg-[var(--surface)]">
             <div>
               <DialogTitle className="text-base font-bold text-[var(--foreground)] tracking-tight">
                 Create new post
@@ -655,8 +731,12 @@ const CreatePost = ({ open, setOpen }) => {
 
           {/* Body Container */}
           <div className="flex-1 min-h-0 flex flex-col md:grid md:grid-cols-12 overflow-hidden">
-            {/* ═══════════ LEFT COLUMN: MEDIA PREVIEW & CAROUSEL (7 cols on desktop) ═══════════ */}
-            <div className="md:col-span-7 bg-[#0a0a0f] flex flex-col items-center justify-between relative overflow-hidden select-none h-[34vh] sm:h-[40vh] md:h-full border-b md:border-b-0 border-[var(--border)]">
+            {/* ═══════════ LEFT COLUMN: MEDIA PREVIEW & CAROUSEL (7 cols on desktop; Step 1 full-screen on mobile) ═══════════ */}
+            <div
+              className={`md:col-span-7 bg-[#0a0a0f] flex flex-col items-center justify-between relative overflow-hidden select-none flex-1 md:flex-none md:h-full md:border-b-0 border-[var(--border)] ${
+                mobileStep === 2 ? "max-md:hidden" : "max-md:h-full"
+              }`}
+            >
               {files.length > 0 && currentMedia ? (
                 <>
                   {/* Media Viewport */}
@@ -772,6 +852,9 @@ const CreatePost = ({ open, setOpen }) => {
                           title="Edit photo (filters, adjust & crop)"
                           onClick={(e) => {
                             e.stopPropagation();
+                            if (document.activeElement instanceof HTMLElement) {
+                              document.activeElement.blur();
+                            }
                             setEditorOpen(true);
                           }}
                           className="absolute bottom-3 right-3 z-20 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/75 hover:bg-black/95 backdrop-blur-md border border-white/25 text-white text-[11px] font-semibold shadow-lg transition-all active:scale-95 cursor-pointer"
@@ -819,12 +902,12 @@ const CreatePost = ({ open, setOpen }) => {
                   </div>
 
                   {/* Docked Thumbnail Strip at Bottom of Left Column */}
-                  <div className="w-full px-3 py-2 bg-black/70 backdrop-blur-md border-t border-white/10 flex items-center gap-2 overflow-x-auto no-scrollbar shrink-0">
+                  <div className="w-full px-3 py-2.5 md:py-2 bg-black/75 backdrop-blur-md border-t border-white/10 flex items-center gap-2.5 md:gap-2 overflow-x-auto no-scrollbar shrink-0 max-md:pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]">
                     {files.map((item, idx) => (
                       <div
                         key={item.id}
                         onClick={() => setActiveIdx(idx)}
-                        className={`group/thumb relative size-12 shrink-0 rounded-xl overflow-hidden border-2 cursor-pointer transition-all ${
+                        className={`group/thumb relative size-14 md:size-12 shrink-0 rounded-xl overflow-hidden border-2 cursor-pointer transition-all ${
                           activeIdx === idx
                             ? "border-[var(--primary)] shadow-[0_0_12px_rgba(var(--primary-rgb),0.5)] scale-105"
                             : "border-white/15 opacity-60 hover:opacity-100"
@@ -864,7 +947,7 @@ const CreatePost = ({ open, setOpen }) => {
                           type="button"
                           onClick={() => addMoreInputRef.current?.click()}
                           title={`Add more (${files.length}/${MAX_FILES})`}
-                          className="size-12 shrink-0 rounded-xl border border-dashed border-white/25 hover:border-[var(--primary)] hover:bg-white/5 text-white/60 hover:text-[var(--primary)] flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer"
+                          className="size-14 md:size-12 shrink-0 rounded-xl border border-dashed border-white/25 hover:border-[var(--primary)] hover:bg-white/5 text-white/60 hover:text-[var(--primary)] flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer"
                         >
                           <Plus size={15} />
                           <span className="text-[8px] font-semibold">
@@ -903,19 +986,25 @@ const CreatePost = ({ open, setOpen }) => {
                       </div>
                     )}
                   </div>
-                  <h3 className="text-sm font-bold text-[var(--foreground)]">
-                    {dragging ? "Drop files to upload" : "Drag photos and videos here"}
+                  <h3 className="text-base md:text-sm font-bold text-[var(--foreground)]">
+                    {dragging ? "Drop files to upload" : (
+                      <>
+                        <span className="md:hidden">Add photos or videos</span>
+                        <span className="hidden md:inline">Drag photos and videos here</span>
+                      </>
+                    )}
                   </h3>
-                  <p className="mt-1 text-xs text-[var(--muted-foreground)] max-w-[260px]">
+                  <p className="mt-1.5 md:mt-1 text-xs text-[var(--muted-foreground)] max-w-[260px]">
                     Share up to 5 photos or videos in a swipeable carousel
                   </p>
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="mt-4 flex items-center gap-2 px-4 py-2 rounded-full bg-grad-btn text-white text-xs font-semibold shadow-md hover:scale-105 active:scale-95 transition-all cursor-pointer"
+                    className="mt-5 md:mt-4 flex items-center gap-2 px-5 py-2.5 md:px-4 md:py-2 rounded-full bg-grad-btn text-white text-sm md:text-xs font-semibold shadow-md hover:scale-105 active:scale-95 transition-all cursor-pointer"
                   >
-                    <ImagePlus size={14} />
-                    <span>Select from computer</span>
+                    <ImagePlus size={16} className="md:size-3.5" />
+                    <span className="md:hidden">Choose from gallery</span>
+                    <span className="hidden md:inline">Select from computer</span>
                   </button>
                   <input
                     ref={fileInputRef}
@@ -929,10 +1018,14 @@ const CreatePost = ({ open, setOpen }) => {
               )}
             </div>
 
-            {/* ═══════════ RIGHT COLUMN: AUTHOR, COLLABORATE, CAPTION & FOOTER (5 cols) ═══════════ */}
-            <div className="md:col-span-5 flex flex-col h-full overflow-hidden border-t md:border-t-0 md:border-l border-[var(--border)] bg-[var(--surface)]">
-              {/* Author Header */}
-              <div className="px-4 py-3 border-b border-[var(--border)]/60 flex items-center gap-2.5 shrink-0 bg-[var(--surface)]">
+            {/* ═══════════ RIGHT COLUMN: AUTHOR, COLLABORATE, CAPTION & FOOTER (5 cols; Step 2 full-screen on mobile) ═══════════ */}
+            <div
+              className={`md:col-span-5 flex flex-col flex-1 md:flex-none h-full overflow-hidden md:border-l border-[var(--border)] bg-[var(--surface)] ${
+                mobileStep === 1 ? "max-md:hidden" : "max-md:flex"
+              }`}
+            >
+              {/* Author Header (Desktop only; mobile shows compact media thumbnail beside caption) */}
+              <div className="hidden md:flex px-4 py-3 border-b border-[var(--border)]/60 items-center gap-2.5 shrink-0 bg-[var(--surface)]">
                 <span className="relative inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-grad-btn p-[1.5px]">
                   <Avatar className="size-full">
                     <AvatarImage
@@ -954,11 +1047,37 @@ const CreatePost = ({ open, setOpen }) => {
                 </div>
               </div>
 
-              {/* Scrollable Right Area */}
-              <div className="flex-1 overflow-y-auto p-4 space-y-4 pr-3 custom-scrollbar">
-                {/* ── COLLABORATE / CO-AUTHOR ("is with") CARD ── */}
-                <div className="p-3.5 rounded-2xl bg-[var(--surface-2)]/70 border border-[var(--border)] space-y-2.5">
-                  <div className="flex items-center justify-between">
+              {/* Scrollable Right Area (mobile uses flex-col ordering so Caption is ALWAYS on top!) */}
+              <div className="flex-1 overflow-y-auto p-3.5 md:p-4 flex flex-col gap-2.5 md:gap-4 md:pr-3 custom-scrollbar max-md:pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))]">
+                {/* ── COLLABORATE / CO-AUTHOR ("is with") ── */}
+                {/* Desktop: above caption card | Mobile: compact single-line row BELOW caption */}
+                <div className="order-3 md:order-1 md:p-3.5 rounded-2xl bg-[var(--surface-2)]/60 md:bg-[var(--surface-2)]/70 border border-[var(--border)] md:space-y-2.5 max-md:px-3.5 max-md:py-3">
+                  {/* Mobile compact single-line row */}
+                  <button
+                    type="button"
+                    onClick={() => setCollabModalOpen(true)}
+                    className="md:hidden w-full flex items-center justify-between gap-2.5 text-left outline-none cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="size-7 rounded-lg bg-gradient-to-tr from-indigo-500 to-purple-500 flex items-center justify-center text-white shrink-0">
+                        <Users size={14} />
+                      </div>
+                      <span className="text-[13.5px] font-semibold text-[var(--foreground)] truncate">
+                        Add collaborator
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {collaborators.length > 0 && (
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-purple-500/15 text-purple-400">
+                          {collaborators.length}
+                        </span>
+                      )}
+                      <ChevronRight size={16} className="text-[var(--muted-foreground)]" />
+                    </div>
+                  </button>
+
+                  {/* Desktop full header + explainer */}
+                  <div className="hidden md:flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <div className="size-6 rounded-lg bg-gradient-to-tr from-indigo-500 to-purple-500 flex items-center justify-center text-white shadow-sm">
                         <Users size={12} />
@@ -973,12 +1092,12 @@ const CreatePost = ({ open, setOpen }) => {
                       </div>
                     </div>
                   </div>
-                  <p className="text-[11px] leading-relaxed text-[var(--muted-foreground)]">
+                  <p className="hidden md:block text-[11px] leading-relaxed text-[var(--muted-foreground)]">
                     Invite a friend to co-author. The post appears on both feeds, and the header credits: <span className="font-semibold text-[var(--foreground)]">You with @friend</span>
                   </p>
 
                   {collaborators.length > 0 ? (
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <div className="flex flex-wrap items-center gap-2 pt-2 md:pt-1">
                       {collaborators.map((c) => (
                         <div
                           key={c._id || c.username}
@@ -1017,7 +1136,7 @@ const CreatePost = ({ open, setOpen }) => {
                     <button
                       type="button"
                       onClick={() => setCollabModalOpen(true)}
-                      className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl border border-dashed border-[var(--border)] hover:border-[var(--primary)] hover:bg-[var(--surface-3)] text-xs font-semibold text-[var(--foreground)] transition-all cursor-pointer"
+                      className="hidden md:flex w-full items-center justify-center gap-2 py-2 px-3 rounded-xl border border-dashed border-[var(--border)] hover:border-[var(--primary)] hover:bg-[var(--surface-3)] text-xs font-semibold text-[var(--foreground)] transition-all cursor-pointer"
                     >
                       <UserPlus size={14} className="text-[var(--primary)]" />
                       <span>Invite Collaborator (is with)</span>
@@ -1025,24 +1144,77 @@ const CreatePost = ({ open, setOpen }) => {
                   )}
                 </div>
 
-                {/* ── CAPTION & AI MAGIC ── */}
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
+                {/* ── CAPTION & AI MAGIC (order-1 on mobile so it sits RIGHT at top above keyboard!) ── */}
+                <div className="order-1 md:order-2 space-y-2.5 md:space-y-2 max-md:pb-1">
+                  {/* Single Caption Box with mobile thumbnail beside it */}
+                  <div className="flex items-start gap-3">
+                    {/* Mobile compact media thumbnail preview */}
+                    {currentMedia && (
+                      <button
+                        type="button"
+                        onClick={() => setMobileStep(1)}
+                        className="md:hidden relative size-14 shrink-0 rounded-xl overflow-hidden border border-[var(--border)] bg-black/80 active:scale-95 transition-transform cursor-pointer"
+                        aria-label="Edit selected media"
+                      >
+                        {currentMedia.isVideo ? (
+                          <video
+                            src={currentMedia.url}
+                            className="size-full object-cover pointer-events-none"
+                          />
+                        ) : (
+                          <img
+                            src={currentMedia.url}
+                            alt=""
+                            className="size-full object-cover pointer-events-none"
+                          />
+                        )}
+                        {files.length > 1 && (
+                          <span className="absolute bottom-0.5 right-0.5 px-1 rounded bg-black/80 text-white text-[9px] font-bold">
+                            +{files.length - 1}
+                          </span>
+                        )}
+                      </button>
+                    )}
+
+                    <div className="relative flex-1 min-w-0">
+                      <MentionAutocomplete state={captionMention} placement="bottom" />
+                      <Textarea
+                        ref={captionInputRef}
+                        value={caption}
+                        readOnly={editorOpen}
+                        inputMode={editorOpen ? "none" : undefined}
+                        onChange={(e) => {
+                          const next = e.target.value.slice(0, CAPTION_MAX);
+                          setCaption(next);
+                          captionMention.updateTriggerFromElement(e.target, next);
+                        }}
+                        onKeyDown={(e) => {
+                          captionMention.handleKeyDown(e);
+                        }}
+                        {...captionMention.bindHandlers}
+                        placeholder="Write a caption... (use #hashtags and @mentions)"
+                        rows={4}
+                        className="w-full rounded-2xl bg-[var(--surface-2)]/60 border border-[var(--border)] p-3 text-[15px] md:text-xs text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:border-[var(--primary)] resize-none min-h-[88px] md:min-h-0"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-2">
-                      <label className="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+                      <label className="hidden md:inline text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
                         Caption
                       </label>
                       <button
                         type="button"
                         onClick={() => setAiPanelOpen((prev) => !prev)}
-                        className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
+                        className={`flex items-center gap-1.5 px-3 py-1.5 md:px-2.5 md:py-1 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
                           aiPanelOpen
                             ? "bg-amber-500/20 text-amber-300 border-amber-500/40 shadow-sm"
                             : "bg-[var(--surface-2)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] border-[var(--border)]"
                         }`}
                         title="Generate AI Caption & Hashtags"
                       >
-                        <Sparkles className="size-3 text-amber-400 animate-pulse" />
+                        <Sparkles className="size-3.5 md:size-3 text-amber-400 animate-pulse" />
                         <span>AI Magic</span>
                       </button>
                     </div>
@@ -1122,7 +1294,7 @@ const CreatePost = ({ open, setOpen }) => {
                           value={aiCustomPrompt}
                           onChange={(e) => setAiCustomPrompt(e.target.value)}
                           placeholder="Optional vibe, mood or idea..."
-                          className="flex-1 px-3 py-1.5 rounded-xl bg-[var(--surface-3)] border border-[var(--border)] text-xs text-[var(--foreground)] outline-none focus:border-[var(--primary)]"
+                          className="flex-1 px-3 py-1.5 rounded-xl bg-[var(--surface-3)] border border-[var(--border)] text-sm md:text-xs text-[var(--foreground)] outline-none focus:border-[var(--primary)]"
                           onKeyDown={(e) => {
                             if (e.key === "Enter") {
                               e.preventDefault();
@@ -1174,32 +1346,38 @@ const CreatePost = ({ open, setOpen }) => {
                       )}
                     </div>
                   )}
-
-                  <div className="relative">
-                    <MentionAutocomplete state={captionMention} placement="top" />
-                    <Textarea
-                      ref={captionInputRef}
-                      value={caption}
-                      onChange={(e) => {
-                        const next = e.target.value.slice(0, CAPTION_MAX);
-                        setCaption(next);
-                        captionMention.updateTriggerFromElement(e.target, next);
-                      }}
-                      onKeyDown={(e) => {
-                        captionMention.handleKeyDown(e);
-                      }}
-                      {...captionMention.bindHandlers}
-                      placeholder="Write a caption... (use #hashtags and @mentions)"
-                      rows={4}
-                      className="w-full rounded-2xl bg-[var(--surface-2)]/60 border border-[var(--border)] p-3 text-xs text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:border-[var(--primary)] resize-none"
-                    />
-                  </div>
                 </div>
 
-                {/* ── TAGGED PEOPLE SUMMARY ── */}
+                {/* ── TAGGED PEOPLE SUMMARY (compact single-line row on mobile) ── */}
                 {files.length > 0 && (
-                  <div className="p-3 rounded-2xl bg-[var(--surface-2)]/60 border border-[var(--border)] space-y-2">
-                    <div className="flex items-center justify-between">
+                  <div className="order-2 md:order-3 px-3.5 py-3 md:p-3 rounded-2xl bg-[var(--surface-2)]/60 border border-[var(--border)] md:space-y-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPendingTagCoords({ x: 50, y: 50 });
+                        setTagModalOpen(true);
+                      }}
+                      className="md:hidden w-full flex items-center justify-between gap-2.5 text-left outline-none cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="size-7 rounded-lg bg-pink-500/15 flex items-center justify-center text-pink-400 shrink-0">
+                          <AnimatedIcon icon={TagIcon} size={14} className="text-pink-400" />
+                        </div>
+                        <span className="text-[13.5px] font-semibold text-[var(--foreground)] truncate">
+                          Tag people
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {taggedUsers.length > 0 && (
+                          <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-pink-500/15 text-pink-400">
+                            {taggedUsers.length}
+                          </span>
+                        )}
+                        <ChevronRight size={16} className="text-[var(--muted-foreground)]" />
+                      </div>
+                    </button>
+
+                    <div className="hidden md:flex items-center justify-between">
                       <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--foreground)]">
                         <AnimatedIcon icon={TagIcon} size={13} className="text-pink-400" />
                         <span>Tagged on Photos</span>
@@ -1218,7 +1396,7 @@ const CreatePost = ({ open, setOpen }) => {
                     </div>
 
                     {taggedUsers.length > 0 ? (
-                      <div className="flex flex-wrap gap-1.5 pt-1">
+                      <div className="flex flex-wrap gap-1.5 pt-2 md:pt-1">
                         {taggedUsers.map((t, idx) => (
                           <span
                             key={idx}
@@ -1248,7 +1426,7 @@ const CreatePost = ({ open, setOpen }) => {
                         ))}
                       </div>
                     ) : (
-                      <p className="text-xs text-[var(--muted-foreground)]">
+                      <p className="hidden md:block text-xs text-[var(--muted-foreground)]">
                         No one tagged yet · click on any photo or use "+ Tag Person"
                       </p>
                     )}
@@ -1256,11 +1434,17 @@ const CreatePost = ({ open, setOpen }) => {
                 )}
 
                 {/* ── OPTIONAL INTERACTIVE POLL BUILDER ── */}
-                <div className="p-3 rounded-2xl bg-[var(--surface-2)]/60 border border-[var(--border)] space-y-2.5">
+                <div className="order-4 px-3.5 py-3 md:p-3 rounded-2xl bg-[var(--surface-2)]/60 border border-[var(--border)] space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--foreground)]">
-                      <BarChart2 size={13} className="text-[var(--primary)]" />
-                      <span>Add Interactive Poll</span>
+                    <div className="flex items-center gap-2.5 md:gap-1.5 text-[13.5px] md:text-xs font-semibold text-[var(--foreground)]">
+                      <span className="md:hidden size-7 rounded-lg bg-[var(--primary)]/15 flex items-center justify-center text-[var(--primary)] shrink-0">
+                        <BarChart2 size={14} />
+                      </span>
+                      <BarChart2 size={13} className="hidden md:block text-[var(--primary)]" />
+                      <span>
+                        <span className="md:hidden">Add poll</span>
+                        <span className="hidden md:inline">Add Interactive Poll</span>
+                      </span>
                     </div>
                     <button
                       type="button"
@@ -1363,11 +1547,17 @@ const CreatePost = ({ open, setOpen }) => {
                   )}
                 </div>
                 {/* ── OPTIONAL SCHEDULE POST (PUBLISH LATER) ── */}
-                <div className="p-3 rounded-2xl bg-[var(--surface-2)]/60 border border-[var(--border)] space-y-2.5">
+                <div className="order-5 px-3.5 py-3 md:p-3 rounded-2xl bg-[var(--surface-2)]/60 border border-[var(--border)] space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--foreground)]">
-                      <CalendarClock size={13} className="text-cyan-400" />
-                      <span>Schedule Post (Publish Later)</span>
+                    <div className="flex items-center gap-2.5 md:gap-1.5 text-[13.5px] md:text-xs font-semibold text-[var(--foreground)]">
+                      <span className="md:hidden size-7 rounded-lg bg-cyan-500/15 flex items-center justify-center text-cyan-400 shrink-0">
+                        <CalendarClock size={14} />
+                      </span>
+                      <CalendarClock size={13} className="hidden md:block text-cyan-400" />
+                      <span>
+                        <span className="md:hidden">Schedule post</span>
+                        <span className="hidden md:inline">Schedule Post (Publish Later)</span>
+                      </span>
                     </div>
                     <button
                       type="button"
@@ -1438,8 +1628,8 @@ const CreatePost = ({ open, setOpen }) => {
                 </div>
               </div>
 
-              {/* Sticky Footer Bar */}
-              <div className="p-3.5 border-t border-[var(--border)] bg-[var(--surface)] flex items-center justify-end gap-2.5 shrink-0">
+              {/* Sticky Footer Bar (Desktop only; mobile has sticky Share button in top header) */}
+              <div className="hidden md:flex p-3.5 border-t border-[var(--border)] bg-[var(--surface)] items-center justify-end gap-2.5 shrink-0">
                 <button
                   type="button"
                   onClick={handleClose}

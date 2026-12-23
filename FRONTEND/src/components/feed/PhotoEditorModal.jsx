@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 // eslint-disable-next-line no-unused-vars -- used in JSX as <motion.*>
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -202,12 +203,20 @@ const PhotoEditorModal = ({
 
   useBackButtonClose(Boolean(isOpen), onClose);
 
-  // Sync state when opening for a new image
+  // Sync state & dismiss any active mobile keyboard when opening editor
   useEffect(() => {
-    if (isOpen) {
-      setTab("filters");
-      setEdit({ ...DEFAULT_EDIT, ...(initialEdit || {}) });
-    }
+    if (!isOpen) return undefined;
+    const blurActive = () => {
+      const el = document.activeElement;
+      if (el instanceof HTMLElement && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) {
+        el.blur();
+      }
+    };
+    blurActive();
+    const t = window.setTimeout(blurActive, 60);
+    setTab("filters");
+    setEdit({ ...DEFAULT_EDIT, ...(initialEdit || {}) });
+    return () => window.clearTimeout(t);
   }, [isOpen, imageUrl, initialEdit]);
 
   // Load image element from blob/object URL
@@ -307,7 +316,7 @@ const PhotoEditorModal = ({
     }
   };
 
-  return (
+  const modalContent = (
     <AnimatePresence>
       {isOpen && imageUrl && (
         <motion.div
@@ -316,47 +325,49 @@ const PhotoEditorModal = ({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2, ease: "easeOut" }}
-          className="fixed inset-0 z-[10060] flex items-center justify-center p-2 sm:p-5 bg-black/80 backdrop-blur-md"
+          className="fixed inset-0 z-[10060] pointer-events-auto flex items-center justify-center p-0 sm:p-5 bg-black/85 backdrop-blur-md"
+          style={{ pointerEvents: "auto" }}
           onClick={onClose}
+          onPointerDown={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
+          onTouchStart={(e) => e.stopPropagation()}
           role="dialog"
           aria-modal="true"
           aria-label="Edit Photo"
         >
           <motion.div
             key="photo-editor-modal"
-            initial={{ opacity: 0, scale: 0.9, y: 22, filter: "blur(4px)" }}
+            initial={{ opacity: 0, scale: 0.94, y: 18 }}
             animate={{
               opacity: 1,
               scale: 1,
               y: 0,
-              filter: "blur(0px)",
-              transition: { type: "spring", stiffness: 360, damping: 28, mass: 0.85 },
+              transition: { type: "spring", stiffness: 380, damping: 30, mass: 0.85 },
             }}
             exit={{
               opacity: 0,
-              scale: 0.92,
-              y: 18,
-              filter: "blur(4px)",
-              transition: { duration: 0.2, ease: [0.4, 0, 1, 1] },
+              scale: 0.94,
+              y: 14,
+              transition: { duration: 0.18, ease: [0.4, 0, 1, 1] },
             }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[880px] max-h-[92dvh] flex flex-col md:flex-row rounded-3xl border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] shadow-2xl overflow-hidden will-change-transform"
+            className="pointer-events-auto w-full max-w-[880px] h-[100dvh] sm:h-auto sm:max-h-[92dvh] flex flex-col md:flex-row rounded-none sm:rounded-3xl sm:border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] shadow-2xl overflow-hidden will-change-transform"
           >
             {/* ═══ LEFT / TOP: LIVE CANVAS PREVIEW ═══ */}
-            <div className="relative flex-1 min-h-[260px] max-h-[48dvh] md:max-h-[92dvh] bg-black/90 flex items-center justify-center p-3 sm:p-5 overflow-hidden border-b md:border-b-0 md:border-r border-[var(--border)]/60">
+            <div className="relative flex-1 min-h-0 sm:min-h-[260px] sm:max-h-[48dvh] md:max-h-[92dvh] bg-black/95 flex items-center justify-center p-3 sm:p-5 overflow-hidden border-b md:border-b-0 md:border-r border-[var(--border)]/60">
               <button
                 type="button"
                 onClick={onClose}
-                className="md:hidden absolute top-3 right-3 z-20 size-8 rounded-full flex items-center justify-center bg-black/55 text-white border border-white/15 backdrop-blur-md cursor-pointer"
+                className="md:hidden absolute top-3 right-3 z-20 size-9 rounded-full flex items-center justify-center bg-black/65 text-white border border-white/20 backdrop-blur-md cursor-pointer active:scale-95"
                 aria-label="Close editor"
               >
-                <X className="size-4" />
+                <X className="size-4.5" />
               </button>
 
               <div className="relative max-w-full max-h-full flex items-center justify-center">
                 <canvas
                   ref={previewCanvasRef}
-                  className="block max-w-full max-h-[42dvh] md:max-h-[82dvh] w-auto h-auto rounded-2xl shadow-2xl"
+                  className="block max-w-full max-h-[46dvh] md:max-h-[82dvh] w-auto h-auto rounded-2xl shadow-2xl"
                   aria-label="Edited photo preview"
                 />
 
@@ -379,7 +390,7 @@ const PhotoEditorModal = ({
             </div>
 
             {/* ═══ RIGHT / BOTTOM: CONTROLS ═══ */}
-            <div className="w-full md:w-[320px] shrink-0 flex flex-col max-h-[44dvh] md:max-h-[92dvh]">
+            <div className="w-full md:w-[320px] shrink-0 flex flex-col max-h-[50dvh] sm:max-h-[44dvh] md:max-h-[92dvh] bg-[var(--surface)]">
               {/* Header */}
               <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border)]/60">
                 <div className="flex items-center gap-2">
@@ -566,7 +577,7 @@ const PhotoEditorModal = ({
               </div>
 
               {/* Footer */}
-              <div className="px-4 py-3 border-t border-[var(--border)]/60 bg-[var(--surface-2)]/30 flex items-center gap-2">
+              <div className="shrink-0 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:pb-3 border-t border-[var(--border)]/60 bg-[var(--surface-2)]/40 flex items-center gap-2">
                 <button
                   type="button"
                   onClick={handleReset}
@@ -597,6 +608,9 @@ const PhotoEditorModal = ({
       )}
     </AnimatePresence>
   );
+
+  if (typeof document === "undefined") return null;
+  return createPortal(modalContent, document.body);
 };
 
 export default PhotoEditorModal;
