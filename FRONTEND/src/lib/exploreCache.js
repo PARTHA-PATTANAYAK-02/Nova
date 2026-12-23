@@ -9,14 +9,24 @@ let inflightPromise = null;
 
 function normalizeTags(raw = []) {
   return raw
-    .map((item) =>
-      typeof item === "string"
-        ? { tag: item.replace(/^#/, "").trim(), count: 0 }
-        : {
-            tag: String(item?.tag || "").replace(/^#/, "").trim(),
-            count: Number(item?.count || 0),
-          }
-    )
+    .map((item) => {
+      if (typeof item === "string") {
+        return {
+          tag: item.replace(/^#/, "").trim(),
+          count: 0,
+          recentCount: 0,
+          series: [0, 0, 0, 0, 0, 0, 0],
+        };
+      }
+      const rawSeries = Array.isArray(item?.series) ? item.series.slice(-7) : [];
+      while (rawSeries.length < 7) rawSeries.unshift(0);
+      return {
+        tag: String(item?.tag || "").replace(/^#/, "").trim(),
+        count: Number(item?.count || 0),
+        recentCount: Number(item?.recentCount || 0),
+        series: rawSeries.map((n) => Math.max(0, Number(n) || 0)),
+      };
+    })
     .filter((item) => item.tag.length > 0);
 }
 

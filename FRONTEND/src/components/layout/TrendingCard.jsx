@@ -6,39 +6,37 @@ import {
   getExploreCacheSnapshot,
 } from "@/lib/exploreCache";
 
-/* Deterministic smooth-ish sparkline curve derived from tag string + rank */
-function buildSparklinePoints(seedStr, width = 56, height = 22) {
-  let hash = 2166136261;
-  for (let i = 0; i < seedStr.length; i++) {
-    hash ^= seedStr.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  const steps = 6;
-  const pts = [];
-  for (let i = 0; i < steps; i++) {
-    hash = Math.imul(hash ^ (i + 17), 16777619);
-    const rand = ((hash >>> 0) % 100) / 100; // 0..1
-    const baseTrend = 0.22 + (i / (steps - 1)) * 0.58; // gentle upward slope
-    const jitter = (rand - 0.5) * 0.34;
-    const normY = Math.max(0.12, Math.min(0.95, baseTrend + jitter));
-    const x = (i / (steps - 1)) * width;
-    const y = height - normY * (height - 4) - 2;
-    pts.push({ x: Number(x.toFixed(1)), y: Number(y.toFixed(1)) });
-  }
-  return pts;
-}
-
-const MiniSparkline = ({ tag, altColor }) => {
+/* Renders a real 7-day daily post activity sparkline (zero fake/random data) */
+const MiniSparkline = ({ series = [], altColor }) => {
   const uid = useId().replace(/:/g, "");
   const gradId = `nova-spark-${uid}`;
-  const width = 56;
+  const width = 58;
   const height = 22;
-  const pts = buildSparklinePoints(tag, width, height);
+  const padX = 2;
+  const padTop = 3;
+  const padBottom = 3;
+
+  const data = series.length === 7 ? series : [0, 0, 0, 0, 0, 0, 0];
+  const maxVal = Math.max(...data, 1);
+  const hasActivity = data.some((v) => v > 0);
+
+  const pts = data.map((val, i) => {
+    const x = padX + (i / (data.length - 1)) * (width - padX * 2);
+    const ratio = hasActivity ? val / maxVal : 0;
+    const y = height - padBottom - ratio * (height - padTop - padBottom);
+    return {
+      x: Number(x.toFixed(1)),
+      y: Number(y.toFixed(1)),
+      val,
+    };
+  });
+
   const lineD = pts
     .map((p, i) => `${i === 0 ? "M" : "L"}${p.x},${p.y}`)
     .join(" ");
-  const areaD = `${lineD} L${width},${height} L0,${height} Z`;
+  const areaD = `${lineD} L${pts[pts.length - 1].x},${height - padBottom} L${pts[0].x},${height - padBottom} Z`;
   const strokeVar = altColor ? "var(--accent)" : "var(--primary)";
+  const weekTotal = data.reduce((sum, v) => sum + v, 0);
 
   return (
     <svg
@@ -46,23 +44,47 @@ const MiniSparkline = ({ tag, altColor }) => {
       height={height}
       viewBox={`0 0 ${width} ${height}`}
       fill="none"
-      className="shrink-0 opacity-85 group-hover:opacity-100 transition-opacity duration-200"
-      aria-hidden="true"
+      className="shrink-0 opacity-90 group-hover:opacity-100 transition-opacity duration-200"
+      aria-label={`${weekTotal} ${weekTotal === 1 ? "post" : "posts"} in the last 7 days`}
     >
+      <title>{`${weekTotal} ${weekTotal === 1 ? "post" : "posts"} in last 7 days`}</title>
       <defs>
         <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={strokeVar} stopOpacity="0.28" />
+          <stop offset="0%" stopColor={strokeVar} stopOpacity="0.32" />
           <stop offset="100%" stopColor={strokeVar} stopOpacity="0" />
         </linearGradient>
       </defs>
-      <path d={areaD} fill={`url(#${gradId})`} />
+      {/* Subtle baseline */}
+      <line
+        x1={padX}
+        y1={height - padBottom}
+        x2={width - padX}
+        y2={height - padBottom}
+        stroke="var(--border)"
+        strokeWidth="1"
+        strokeOpacity="0.55"
+      />
+      {hasActivity && <path d={areaD} fill={`url(#${gradId})`} />}
       <path
         d={lineD}
         stroke={strokeVar}
-        strokeWidth="1.75"
+        strokeWidth="1.65"
+        strokeOpacity={hasActivity ? 1 : 0.35}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
+      {pts.map(
+        (p, i) =>
+          p.val > 0 && (
+            <circle
+              key={i}
+              cx={p.x}
+              cy={p.y}
+              r="2.1"
+              fill={strokeVar}
+            />
+          )
+      )}
     </svg>
   );
 };
@@ -71,7 +93,7 @@ const TrendingCard = () => {
   const navigate = useNavigate();
   const snapshot = getExploreCacheSnapshot();
   const [tags, setTags] = useState(() =>
-    (snapshot?.trendingTags || []).slice(0, 4)
+    (snapshot?.trendingTags || []).filter((t) => t.count > 0).slice(0, 4)
   );
   const [loading, setLoading] = useState(!snapshot);
 
@@ -80,7 +102,9 @@ const TrendingCard = () => {
     fetchExploreCached()
       .then((data) => {
         if (!active) return;
-        setTags((data.trendingTags || []).slice(0, 4));
+        setTags(
+          (data.trendingTags || []).filter((t) => t.count > 0).slice(0, 4)
+        );
       })
       .catch(() => {
         // Keep silent if explore fails; card simply stays hidden when empty
@@ -149,13 +173,11 @@ const TrendingCard = () => {
                     #{item.tag}
                   </p>
                   <p className="text-[11px] text-[var(--muted-foreground)] mt-0.5 leading-none">
-                    {item.count > 0
-                      ? `${item.count} ${item.count === 1 ? "post" : "posts"}`
-                      : "Explore topic"}
+                    {`${item.count} ${item.count === 1 ? "post" : "posts"}`}
                   </p>
                 </div>
 
-                <MiniSparkline tag={item.tag} altColor={idx % 2 === 1} />
+                <MiniSparkline series={item.series} altColor={idx % 2 === 1} />
               </button>
             ))}
           </div>

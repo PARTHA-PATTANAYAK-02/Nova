@@ -870,9 +870,12 @@ export const getPostsByTag = async (req, res) => {
     }
 
     const escapedTag = rawTag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const tagRegex = new RegExp(`#${escapedTag}(\\b|[\\s.,!?;:]|$)`, "i");
-
-    const posts = await Post.find({ caption: { $regex: tagRegex }, ...PUBLISHED_FILTER })
+    const targetLower = rawTag.toLowerCase();
+    // Safe MongoDB pre-filter (no \uXXXX escapes or lookaheads that PCRE can reject)
+    const candidatePosts = await Post.find({
+      caption: { $regex: `#${escapedTag}`, $options: "i" },
+      ...PUBLISHED_FILTER,
+    })
       .sort({ createdAt: -1 })
       .populate("author", "username profilePicture fullName")
       .populate({ path: "collaborators", select: "username fullName profilePicture" })
@@ -885,6 +888,16 @@ export const getPostsByTag = async (req, res) => {
           select: "username profilePicture fullName",
         },
       });
+
+    // Exact Unicode-aware match using the exact same regex as getExploreFeed
+    const hashtagRegex = /#([\p{L}\p{M}\p{N}_]+)/gu;
+    const posts = candidatePosts.filter((post) => {
+      if (!post.caption) return false;
+      for (const match of post.caption.matchAll(hashtagRegex)) {
+        if (match[1]?.toLowerCase() === targetLower) return true;
+      }
+      return false;
+    });
 
     return res.status(200).json({
       success: true,
@@ -920,27 +933,68 @@ export const getExploreFeed = async (req, res) => {
         },
       });
 
-    const tagCounts = {};
-    const hashtagRegex = /#([\p{L}\p{N}_]+)/gu;
-    for (const post of posts) {
-      if (post.caption) {
-        const matches = post.caption.matchAll(hashtagRegex);
-        for (const match of matches) {
-          const t = match[1].toLowerCase();
-          tagCounts[t] = (tagCounts[t] || 0) + 1;
+    // Compute exact unique post counts and real 7-day daily activity across all published posts
+    const allTagDocs = await Post.find(PUBLISHED_FILTER)
+      .select("caption createdAt")
+      .lean();
+
+    const tagStats = {};
+    const hashtagRegex = /#([\p{L}\p{M}\p{N}_]+)/gu;
+    const now = new Date();
+    const todayStartUtc = Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth(),
+      now.getUTCDate()
+    );
+    const DAY_MS = 24 * 60 * 60 * 1000;
+
+    for (const doc of allTagDocs) {
+      if (!doc.caption) continue;
+      const seenInPost = new Set();
+      const matches = doc.caption.matchAll(hashtagRegex);
+      for (const match of matches) {
+        const t = match[1].toLowerCase();
+        if (t) seenInPost.add(t);
+      }
+      if (seenInPost.size === 0) continue;
+
+      const created = new Date(doc.createdAt || now);
+      const docDayStartUtc = Date.UTC(
+        created.getUTCFullYear(),
+        created.getUTCMonth(),
+        created.getUTCDate()
+      );
+      const daysAgo = Math.floor((todayStartUtc - docDayStartUtc) / DAY_MS);
+
+      for (const t of seenInPost) {
+        if (!tagStats[t]) {
+          tagStats[t] = { count: 0, series: [0, 0, 0, 0, 0, 0, 0], recentCount: 0, lastPostAt: 0 };
+        }
+        tagStats[t].count += 1;
+        const ts = created.getTime();
+        if (ts > tagStats[t].lastPostAt) tagStats[t].lastPostAt = ts;
+        if (daysAgo >= 0 && daysAgo < 7) {
+          tagStats[t].series[6 - daysAgo] += 1;
+          tagStats[t].recentCount += 1;
         }
       }
     }
 
-    const fallbackTags = ["photography", "art", "vibes", "coding", "design", "travel", "nature", "music", "lifestyle"];
-    fallbackTags.forEach((t) => {
-      if (!tagCounts[t]) tagCounts[t] = 1;
-    });
-
-    const trendingTags = Object.entries(tagCounts)
-      .map(([tag, count]) => ({ tag, count }))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 15);
+    const trendingTags = Object.entries(tagStats)
+      .map(([tag, info]) => ({
+        tag,
+        count: info.count,
+        recentCount: info.recentCount,
+        series: info.series,
+        lastPostAt: info.lastPostAt,
+      }))
+      .sort((a, b) => {
+        if (b.count !== a.count) return b.count - a.count;
+        if (b.recentCount !== a.recentCount) return b.recentCount - a.recentCount;
+        return b.lastPostAt - a.lastPostAt;
+      })
+      .slice(0, 15)
+      .map(({ tag, count, recentCount, series }) => ({ tag, count, recentCount, series }));
 
     return res.status(200).json({
       success: true,
