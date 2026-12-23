@@ -34,6 +34,7 @@ import AnimatedIcon from "@/components/common/AnimatedIcon";
 import MentionAutocomplete, { useMentionAutocomplete } from "@/components/common/MentionAutocomplete";
 import VoiceDictationButton from "@/components/common/VoiceDictationButton";
 import PhotoEditorModal from "@/components/feed/PhotoEditorModal";
+import ScheduleDateTimePicker from "@/components/feed/ScheduleDateTimePicker";
 import { toast } from "sonner";
 import axios from "axios";
 import { useDispatch, useSelector } from "react-redux";
@@ -49,6 +50,13 @@ import { getDisplayName } from "@/lib/utils";
 
 const CAPTION_MAX = 500;
 const MAX_FILES = 5;
+const MIN_SCHEDULE_LEAD_MS = 60 * 1000;
+const MAX_SCHEDULE_LEAD_MS = 90 * 24 * 60 * 60 * 1000;
+
+const formatLocalDateTime = (date) => {
+  const pad = (value) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
 
 const AI_TONES = [
   { id: "trending", label: "🔥 Trending" },
@@ -105,6 +113,14 @@ const CreatePost = ({ open, setOpen, allowErrorRestore = false }) => {
   // Schedule Post states
   const [scheduleEnabled, setScheduleEnabled] = useState(false);
   const [scheduledAt, setScheduledAt] = useState("");
+  const [scheduleNow, setScheduleNow] = useState(Date.now());
+  const [schedulePickerOpen, setSchedulePickerOpen] = useState(false);
+  useEffect(() => {
+    if (!scheduleEnabled) return undefined;
+    setScheduleNow(Date.now());
+    const timer = window.setInterval(() => setScheduleNow(Date.now()), 15_000);
+    return () => window.clearInterval(timer);
+  }, [scheduleEnabled]);
   const [pendingTagCoords, setPendingTagCoords] = useState(null);
   const [tagSearchQuery, setTagSearchQuery] = useState("");
   const [userSearchResults, setUserSearchResults] = useState([]);
@@ -122,6 +138,21 @@ const CreatePost = ({ open, setOpen, allowErrorRestore = false }) => {
   const dispatch = useDispatch();
   const { user } = useSelector((s) => s.auth);
   const captionInputRef = useRef(null);
+  const minimumScheduleTimestamp = scheduleNow + MIN_SCHEDULE_LEAD_MS;
+  const maximumScheduleTimestamp = scheduleNow + MAX_SCHEDULE_LEAD_MS;
+  const scheduleDate = scheduledAt ? new Date(scheduledAt) : null;
+  const scheduleTimeError =
+    scheduleEnabled && !scheduledAt
+      ? "Choose a date and time to schedule this post."
+      : scheduleEnabled &&
+          (!scheduleDate ||
+            Number.isNaN(scheduleDate.getTime()) ||
+            scheduleDate.getTime() < scheduleNow + MIN_SCHEDULE_LEAD_MS)
+        ? "Choose a time at least 1 minute in the future."
+        : scheduleEnabled &&
+            scheduleDate.getTime() > scheduleNow + MAX_SCHEDULE_LEAD_MS
+          ? "Posts can be scheduled up to 90 days in advance."
+          : "";
 
   const captionMention = useMentionAutocomplete({
     value: caption,
@@ -674,8 +705,16 @@ const CreatePost = ({ open, setOpen, allowErrorRestore = false }) => {
       // Append optional scheduled publish time
       if (scheduleEnabled) {
         const dt = scheduledAt ? new Date(scheduledAt) : null;
-        if (!dt || Number.isNaN(dt.getTime()) || dt.getTime() < Date.now() + 60 * 1000) {
-          toast.error("Choose a valid date/time at least 1 minute in the future.");
+        const now = Date.now();
+        if (
+          !dt ||
+          Number.isNaN(dt.getTime()) ||
+          dt.getTime() < now + MIN_SCHEDULE_LEAD_MS ||
+          dt.getTime() > now + MAX_SCHEDULE_LEAD_MS
+        ) {
+          toast.error(
+            scheduleTimeError || "Choose a valid date/time at least 1 minute in the future."
+          );
           setLoading(false);
           return;
         }
@@ -1712,10 +1751,8 @@ const CreatePost = ({ open, setOpen, allowErrorRestore = false }) => {
                         setScheduleEnabled((prev) => {
                           const next = !prev;
                           if (next && !scheduledAt) {
-                            const d = new Date(Date.now() + 60 * 60 * 1000);
-                            const pad = (n) => String(n).padStart(2, "0");
                             setScheduledAt(
-                              `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+                              formatLocalDateTime(new Date(Date.now() + 60 * 60 * 1000))
                             );
                           }
                           return next;
@@ -1736,12 +1773,44 @@ const CreatePost = ({ open, setOpen, allowErrorRestore = false }) => {
 
                   {scheduleEnabled && (
                     <div className="space-y-2 pt-1">
-                      <input
-                        type="datetime-local"
-                        value={scheduledAt}
-                        onChange={(e) => setScheduledAt(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-xs text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]"
-                      />
+                      <button
+                        type="button"
+                        onClick={() => setSchedulePickerOpen(true)}
+                        aria-invalid={Boolean(scheduleTimeError)}
+                        className="flex w-full items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-left transition hover:border-[var(--primary)]/50 focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/20"
+                      >
+                        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[var(--primary)]/10 text-[var(--primary)]">
+                          <CalendarClock size={17} />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[10px] font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
+                            Publish date &amp; time
+                          </span>
+                          <span className="mt-0.5 block truncate text-xs font-semibold text-[var(--foreground)]">
+                            {scheduleDate && !Number.isNaN(scheduleDate.getTime())
+                              ? scheduleDate.toLocaleString(undefined, {
+                                  weekday: "short",
+                                  month: "short",
+                                  day: "numeric",
+                                  hour: "numeric",
+                                  minute: "2-digit",
+                                })
+                              : "Choose a future date and time"}
+                          </span>
+                        </span>
+                        <ChevronRight className="size-4 shrink-0 text-[var(--muted-foreground)]" />
+                      </button>
+                      <p
+                        className={`px-1 text-[10px] ${
+                          scheduleTimeError
+                            ? "text-rose-400"
+                            : "text-[var(--muted-foreground)]"
+                        }`}
+                        aria-live="polite"
+                      >
+                        {scheduleTimeError ||
+                          "Select a future time, up to 90 days ahead."}
+                      </p>
                       <div className="flex flex-wrap gap-1.5">
                         {[
                           { label: "+1 hour", offsetHours: 1 },
@@ -1759,18 +1828,39 @@ const CreatePost = ({ open, setOpen, allowErrorRestore = false }) => {
                                 d.setDate(d.getDate() + 1);
                                 d.setHours(q.preset === "tmrw9" ? 9 : 20, 0, 0, 0);
                               }
-                              const pad = (n) => String(n).padStart(2, "0");
-                              setScheduledAt(
-                                `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
-                              );
+                              setScheduledAt(formatLocalDateTime(d));
                             }}
-                            className="px-2.5 py-1 rounded-full text-[10.5px] font-semibold bg-[var(--surface)] border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:border-[var(--primary)]/50 cursor-pointer"
+                            className="px-2.5 py-1.5 rounded-full text-[10.5px] font-semibold bg-[var(--surface)] border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:border-[var(--primary)]/50 hover:bg-[var(--primary)]/5 transition-colors cursor-pointer"
                           >
                             {q.label}
                           </button>
                         ))}
                       </div>
                     </div>
+                  )}
+                  {schedulePickerOpen && (
+                    <ScheduleDateTimePicker
+                      value={scheduledAt}
+                      minimumTimestamp={minimumScheduleTimestamp}
+                      maximumTimestamp={maximumScheduleTimestamp}
+                      onCancel={() => setSchedulePickerOpen(false)}
+                      onConfirm={(date) => {
+                        const now = Date.now();
+                        if (
+                          date.getTime() < now + MIN_SCHEDULE_LEAD_MS ||
+                          date.getTime() > now + MAX_SCHEDULE_LEAD_MS
+                        ) {
+                          toast.error(
+                            date.getTime() < now + MIN_SCHEDULE_LEAD_MS
+                              ? "Choose a time at least 1 minute in the future."
+                              : "Posts can be scheduled up to 90 days in advance."
+                          );
+                          return;
+                        }
+                        setScheduledAt(formatLocalDateTime(date));
+                        setSchedulePickerOpen(false);
+                      }}
+                    />
                   )}
                 </div>
               </div>
