@@ -1522,22 +1522,26 @@ body[data-theme-accent="solid-slate"] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 42px;
-  height: 42px;
-  border-radius: 14px;
+  width: 40px;
+  height: 40px;
+  padding: 1.5px;
+  border-radius: 13px;
   background-image: var(--grad-btn);
-  box-shadow: 0 6px 20px -4px var(--glow);
-  perspective: 600px;
+  box-shadow:
+    0 8px 22px -6px var(--glow-strong),
+    0 0 0 1px color-mix(in srgb, var(--primary) 22%, transparent);
   transform-style: preserve-3d;
-  transition: all 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
-  border: 1px solid color-mix(in srgb, var(--primary) 25%, transparent);
+  will-change: transform;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease;
 }
-.nvs2-logo-orb:hover {
-  transform: perspective(600px) rotateX(12deg) rotateY(-14deg) translateY(-2px) scale(1.08);
-  box-shadow: 0 14px 28px -6px var(--glow-strong), 0 0 20px var(--glow);
+.nvs2-logo-orb.is-magnetic {
+  transition: box-shadow 0.25s ease;
+  box-shadow:
+    0 14px 30px -6px var(--glow-strong),
+    0 0 20px -2px var(--glow);
 }
 .nvs2-logo-orb:active {
-  transform: perspective(600px) rotateX(-6deg) rotateY(6deg) scale(0.96);
+  transform: perspective(500px) scale(0.94) !important;
 }
 
 .nvs2-logo-halo {
@@ -1546,10 +1550,12 @@ body[data-theme-accent="solid-slate"] {
 
 .nvs2-logo-img {
   position: relative;
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
+  width: 100%;
+  height: 100%;
+  border-radius: 11.5px;
   object-fit: cover;
+  transform: scale(1.16);
+  clip-path: inset(6.9% round 10px);
 }
 
 .nvs2-nav-item {

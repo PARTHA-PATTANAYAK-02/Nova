@@ -70,6 +70,32 @@ const LeftSidebar = () => {
   const savedIconRef = useRef(null);
   const settingsIconRef = useRef(null);
   const newPostIconRef = useRef(null);
+  const logoOrbRef = useRef(null);
+
+  const handleLogoMove = (e) => {
+    const el = logoOrbRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const dx = e.clientX - (rect.left + rect.width / 2);
+    const dy = e.clientY - (rect.top + rect.height / 2);
+    const nx = Math.max(-1, Math.min(1, dx / (rect.width / 2)));
+    const ny = Math.max(-1, Math.min(1, dy / (rect.height / 2)));
+
+    el.classList.add("is-magnetic");
+    // Magnetic pull toward cursor + smooth 3D perspective tilt
+    const pullX = (nx * 6).toFixed(2);
+    const pullY = (ny * 6).toFixed(2);
+    const rotY = (nx * 22).toFixed(2);
+    const rotX = (-ny * 22).toFixed(2);
+    el.style.transform = `perspective(500px) translate3d(${pullX}px, ${pullY}px, 8px) rotateX(${rotX}deg) rotateY(${rotY}deg) scale(1.1)`;
+  };
+
+  const handleLogoLeave = () => {
+    const el = logoOrbRef.current;
+    if (!el) return;
+    el.classList.remove("is-magnetic");
+    el.style.transform = "";
+  };
 
   // Automatic animation when a new notification arrives or unread notifications exist
   const prevUnreadRef = useRef(unreadCount);
@@ -294,8 +320,13 @@ const LeftSidebar = () => {
 
         {/* ── LOGO ─────────────────────────────── */}
         <div className="relative z-10 flex items-center justify-between px-5 h-16 shrink-0 border-b border-[var(--border)]/40">
-          <Link to="/" className="flex items-center gap-3 group">
-            <span className="nvs2-logo-orb shrink-0">
+          <Link
+            to="/"
+            className="flex items-center gap-3 group"
+            onMouseMove={handleLogoMove}
+            onMouseLeave={handleLogoLeave}
+          >
+            <span ref={logoOrbRef} className="nvs2-logo-orb shrink-0">
               <img src="/logo.gif" alt="Nova" className="nvs2-logo-img" />
             </span>
             <span className="text-grad font-display text-[23px] font-bold tracking-[-.02em] leading-none">
