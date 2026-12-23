@@ -67,9 +67,16 @@ const StoriesBar = () => {
     const handleGlobalSync = () => {
       setViewedSet(getGlobalViewedItemIds());
     };
+    const handleStoryCreated = () => {
+      loadStories();
+    };
     window.addEventListener("nova:story-viewed", handleGlobalSync);
-    return () => window.removeEventListener("nova:story-viewed", handleGlobalSync);
-  }, []);
+    window.addEventListener("nova:story-created", handleStoryCreated);
+    return () => {
+      window.removeEventListener("nova:story-viewed", handleGlobalSync);
+      window.removeEventListener("nova:story-created", handleStoryCreated);
+    };
+  }, [loadStories]);
 
   useEffect(() => {
     setViewedSet(getGlobalViewedItemIds());

@@ -8,7 +8,7 @@ import MobileSuggested from "@/components/users/MobileSuggested";
 import { ErrorState } from "@/components/common/RequestState";
 import { fetchExploreCached, getExploreCacheSnapshot } from "@/lib/exploreCache";
 import { getDisplayName } from "@/lib/utils";
-import { ArrowDown, Compass, Loader2, Search, Settings } from "lucide-react";
+import { ArrowDown, Command, Compass, Loader2, Search } from "lucide-react";
 import { playCommentSound } from "@/lib/sound";
 
 /* time-based greeting */
@@ -279,26 +279,19 @@ const Feed = ({ requestState }) => {
           </span>
         </Link>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() =>
-              window.dispatchEvent(new CustomEvent("nova:open-command-palette"))
-            }
-            className="relative size-9 rounded-full bg-[var(--surface)]/80 backdrop-blur-xl border border-[var(--border)]/70 flex items-center justify-center text-[var(--foreground)]/80 hover:text-[var(--primary)] active:scale-95 transition-all shadow-sm outline-none cursor-pointer"
-            aria-label="Quick search and commands"
-          >
-            <Search className="size-[18px]" strokeWidth={1.9} />
-          </button>
-
-          <Link
-            to="/settings"
-            className="relative size-9 rounded-full bg-[var(--surface)]/80 backdrop-blur-xl border border-[var(--border)]/70 flex items-center justify-center text-[var(--foreground)]/80 hover:text-[var(--primary)] active:scale-95 transition-all shadow-sm outline-none"
-            aria-label="Settings"
-          >
-            <Settings className="size-4.5" strokeWidth={1.9} />
-          </Link>
-        </div>
+        <button
+          type="button"
+          onClick={() =>
+            window.dispatchEvent(new CustomEvent("nova:open-command-palette"))
+          }
+          className="flex items-center gap-2 h-9 px-3.5 rounded-full bg-[var(--surface)]/85 hover:bg-[var(--surface-2)]/95 backdrop-blur-xl border border-[var(--border)]/75 hover:border-[var(--primary)]/40 text-[var(--muted-foreground)] hover:text-[var(--foreground)] active:scale-[0.96] transition-all shadow-[0_6px_18px_-10px_var(--glow)] outline-none focus-visible:!shadow-none cursor-pointer"
+          aria-label="Quick jump and commands"
+        >
+          <Command className="size-4 text-[var(--primary)] shrink-0" strokeWidth={2.2} />
+          <span className="text-[12.5px] font-medium tracking-[-0.01em] whitespace-nowrap">
+            Quick jump…
+          </span>
+        </button>
       </div>
 
       {/* ── Feed | Discover Top Bar (+ desktop Search pill) ── */}

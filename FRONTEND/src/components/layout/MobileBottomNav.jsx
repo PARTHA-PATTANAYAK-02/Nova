@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 // eslint-disable-next-line no-unused-vars -- used in JSX as <motion.*>
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  Bookmark, ChevronRight, Heart, Home, LayoutGrid, MessageCircle, Plus, PlusSquare, LogOut, Search, Compass, Settings, X, User, Trash2,
+  Bookmark, ChevronRight, CircleFadingPlus, Heart, Home, LayoutGrid, MessageCircle, Plus, PlusSquare, LogOut, Search, Compass, Settings, X, User, Trash2,
 } from "lucide-react";
 import { useBackButtonClose } from "@/hooks/useBackButtonClose";
 import {
@@ -19,6 +19,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useSelector, useDispatch } from "react-redux";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import CreatePost from "@/components/feed/CreatePost";
+import CreateStoryDialog from "@/components/feed/CreateStoryDialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { toast } from "sonner";
 import axios from "axios";
@@ -46,6 +47,7 @@ const MobileBottomNav = () => {
   ).length;
   const location = useLocation();
   const [open, setOpen] = useState(false);
+  const [storyOpen, setStoryOpen] = useState(false);
   const [fabOpen, setFabOpen] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [profileMenuMounted, setProfileMenuMounted] = useState(false);
@@ -267,17 +269,17 @@ const MobileBottomNav = () => {
               {fabOpen &&
                 [
                   {
-                    key: "explore",
-                    label: "Explore",
+                    key: "story",
+                    label: "Story",
                     x: -72,
                     y: -52,
                     delay: 0.02,
-                    icon: <Search className="size-4.5" strokeWidth={2.2} />,
+                    icon: <CircleFadingPlus className="size-4.5" strokeWidth={2.2} />,
                     accentClass:
                       "bg-[var(--surface-2)] text-[var(--primary)] border-[var(--primary)]/40",
                     onClick: () => {
                       setFabOpen(false);
-                      navigate("/explore");
+                      setStoryOpen(true);
                     },
                   },
                   {
@@ -559,22 +561,22 @@ const MobileBottomNav = () => {
           {/* 3. CENTER NOTCH SPACER */}
           <div aria-hidden="true" />
 
-          {/* 4. QUICK SEARCH (Command Palette) */}
-          <div className="flex items-center justify-center">
-            <button
-              type="button"
-              onClick={() => {
-                setFabOpen(false);
-                setShowProfileMenu(false);
-                window.dispatchEvent(new CustomEvent("nova:open-command-palette"));
-              }}
-              aria-label="Quick Search"
-              title="Quick Search"
-              className="relative w-full h-14 flex flex-col items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-all duration-200 active:scale-90 outline-none focus:outline-none focus-visible:outline-none focus-visible:!shadow-none [-webkit-tap-highlight-color:transparent] cursor-pointer"
-            >
-              <Search className="size-5" strokeWidth={2} />
-            </button>
-          </div>
+          {/* 4. EXPLORE (same search icon, navigates to /explore) */}
+          <NavBtn
+            to="/explore"
+            active={
+              isActive("/explore") ||
+              isActive("/search") ||
+              location.pathname.startsWith("/explore/tags/") ||
+              location.pathname.startsWith("/tag/")
+            }
+            icon={<Search className="size-5" strokeWidth={2} />}
+            label="Explore"
+            onClick={() => {
+              setFabOpen(false);
+              setShowProfileMenu(false);
+            }}
+          />
 
           {/* 5. SETTINGS / QUICK MENU */}
           <div className="flex items-center justify-center">
@@ -717,6 +719,15 @@ const MobileBottomNav = () => {
       )}
 
       <CreatePost open={open} setOpen={setOpen} />
+      {storyOpen && (
+        <CreateStoryDialog
+          open={storyOpen}
+          onOpenChange={setStoryOpen}
+          onCreated={() =>
+            window.dispatchEvent(new CustomEvent("nova:story-created"))
+          }
+        />
+      )}
     </>
   );
 };
