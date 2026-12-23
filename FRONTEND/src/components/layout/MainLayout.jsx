@@ -3,6 +3,7 @@ import { Outlet, useLocation } from "react-router-dom";
 import LeftSidebar from "@/components/layout/LeftSidebar";
 import MobileBottomNav from "@/components/layout/MobileBottomNav";
 import CommandPalette from "@/components/common/CommandPalette";
+import BackgroundUploadPill from "@/components/common/BackgroundUploadPill";
 import ScrollToTopButton from "@/components/common/ScrollToTopButton";
 import NovaAiWidget from "@/components/common/NovaAiWidget";
 import ScrollManager from "@/components/common/ScrollManager";
@@ -37,6 +38,7 @@ const MainLayout = ({ children }) => {
       <ScrollToTopButton />
       <NovaAiWidget />
       <CommandPalette />
+      <BackgroundUploadPill />
     </div>
   );
 };

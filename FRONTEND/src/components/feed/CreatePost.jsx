@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   Dialog,
   DialogContent,
@@ -26,6 +26,7 @@ import {
   UserPlus,
   BarChart2,
   CalendarClock,
+  Minimize2,
 } from "lucide-react";
 import { TagIcon } from "@animateicons/react/lucide";
 import AnimatedIcon from "@/components/common/AnimatedIcon";
@@ -35,9 +36,14 @@ import PhotoEditorModal from "@/components/feed/PhotoEditorModal";
 import { toast } from "sonner";
 import axios from "axios";
 import { useDispatch, useSelector } from "react-redux";
-import { setPosts } from "@/redux/postSlice";
 import { apiUrl } from "@/lib/api";
 import { clearPostDraft, getPostDraft, savePostDraft } from "@/lib/drafts";
+import {
+  getUploadSnapshot,
+  sendUploadToBackground,
+  startPostUpload,
+  subscribeUploads,
+} from "@/lib/uploadManager";
 import { getDisplayName } from "@/lib/utils";
 
 const CAPTION_MAX = 500;
@@ -63,6 +69,16 @@ const CreatePost = ({ open, setOpen }) => {
   const [mobileStep, setMobileStep] = useState(1);
 
   const [loading, setLoading] = useState(false);
+  const [activeUploadId, setActiveUploadId] = useState(null);
+  const activeUploadIdRef = useRef(null);
+  const uploadSnap = useSyncExternalStore(
+    subscribeUploads,
+    getUploadSnapshot,
+    getUploadSnapshot
+  );
+  const fgUploadTask = activeUploadId
+    ? uploadSnap.tasks.find((t) => t.id === activeUploadId && !t.backgrounded)
+    : null;
   const [dragging, setDragging] = useState(false);
 
   // AI Caption states
@@ -102,7 +118,6 @@ const CreatePost = ({ open, setOpen }) => {
 
   const dispatch = useDispatch();
   const { user } = useSelector((s) => s.auth);
-  const { posts } = useSelector((s) => s.post);
   const captionInputRef = useRef(null);
 
   const captionMention = useMentionAutocomplete({
@@ -434,6 +449,8 @@ const CreatePost = ({ open, setOpen }) => {
       clearPostDraft(user._id);
     }
     setLoading(false);
+    setActiveUploadId(null);
+    activeUploadIdRef.current = null;
     setDragging(false);
     setMobileStep(1);
     setAiPanelOpen(false);
@@ -454,8 +471,24 @@ const CreatePost = ({ open, setOpen }) => {
     setCollabSearchQuery("");
   };
 
+  const handleMinimizeUpload = () => {
+    const id = activeUploadIdRef.current;
+    if (!id) return;
+    sendUploadToBackground(id);
+    activeUploadIdRef.current = null;
+    setActiveUploadId(null);
+    setLoading(false);
+    setOpen(false);
+    resetForm(true);
+  };
+
   const handleClose = (published = false) => {
-    if (loading || generatingAi) return;
+    if (generatingAi) return;
+    if (loading && activeUploadIdRef.current && published !== true) {
+      // Minimize seamlessly to background instead of blocking or dropping upload
+      handleMinimizeUpload();
+      return;
+    }
     const isPublished = published === true;
     if (!isPublished && user?._id) {
       savePostDraft(user._id, caption);
@@ -594,28 +627,35 @@ const CreatePost = ({ open, setOpen }) => {
         fd.append("scheduledFor", dt.toISOString());
       }
 
-      const res = await axios.post(apiUrl("/api/v1/post/addpost"), fd, {
-        headers: { "Content-Type": "multipart/form-data" },
-        withCredentials: true,
+      // Stay in CreatePost showing live progress % + a Minimize button so the user
+      // can either wait right here or send the upload to the background pill.
+      const thumbItem = files.find((item) => !item.isVideo) || null;
+      const uploadId = startPostUpload({
+        formData: fd,
+        itemCount: files.length,
+        isScheduled: scheduleEnabled,
+        thumbFile: thumbItem?.file || null,
+        dispatch,
+        onComplete: () => {
+          activeUploadIdRef.current = null;
+          setActiveUploadId(null);
+          setLoading(false);
+          setOpen(false);
+          resetForm(true);
+        },
+        onError: () => {
+          activeUploadIdRef.current = null;
+          setActiveUploadId(null);
+          setLoading(false);
+        },
       });
-
-      if (res.data?.scheduled) {
-        toast.success("Post scheduled! Manage it from your Profile.");
-      } else {
-        if (res.data?.post) {
-          dispatch(setPosts([res.data.post, ...posts]));
-        }
-        toast.success(
-          files.length > 1
-            ? `Carousel post with ${files.length} items shared!`
-            : "Post shared successfully!"
-        );
-      }
-      handleClose(true);
+      activeUploadIdRef.current = uploadId;
+      setActiveUploadId(uploadId);
     } catch (error) {
       console.error(error);
-      toast.error(error.response?.data?.message || "Failed to share post.");
-    } finally {
+      toast.error(error.response?.data?.message || "Failed to start upload.");
+      activeUploadIdRef.current = null;
+      setActiveUploadId(null);
       setLoading(false);
     }
   };
@@ -697,7 +737,11 @@ const CreatePost = ({ open, setOpen }) => {
                   className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-grad-btn text-white text-[13px] font-semibold shadow-sm active:scale-95 transition-all cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
                 >
                   {loading ? (
-                    <Loader2 className="size-3.5 animate-spin" />
+                    <span className="text-[12px] tabular-nums">
+                      {fgUploadTask?.status === "processing"
+                        ? "Saving…"
+                        : `${fgUploadTask?.progress || 0}%`}
+                    </span>
                   ) : (
                     <span>{scheduleEnabled ? "Schedule" : "Share"}</span>
                   )}
@@ -1628,15 +1672,61 @@ const CreatePost = ({ open, setOpen }) => {
                 </div>
               </div>
 
+              {/* Inline Live Upload Progress Bar + Minimize (visible on both mobile & desktop while uploading) */}
+              {loading && fgUploadTask && (
+                <div className="shrink-0 px-4 py-3 border-t border-[var(--border)] bg-[var(--surface-2)]/85 backdrop-blur-md space-y-2 max-md:pb-[calc(0.9rem+env(safe-area-inset-bottom,0px))]">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Loader2 className="size-4 animate-spin text-[var(--primary)] shrink-0" />
+                      <div className="min-w-0">
+                        <p className="text-[12.5px] font-semibold text-[var(--foreground)] leading-tight truncate">
+                          {fgUploadTask.status === "processing"
+                            ? "Finishing up…"
+                            : `Uploading… ${fgUploadTask.progress || 0}%`}
+                        </p>
+                        <p className="text-[10.5px] text-[var(--muted-foreground)] leading-tight truncate">
+                          {fgUploadTask.status === "processing"
+                            ? "Saving your post to Nova"
+                            : "Original quality · you can minimize and keep browsing"}
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleMinimizeUpload}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--surface)] hover:bg-[var(--surface-3)] border border-[var(--border)] hover:border-[var(--primary)]/40 text-[11.5px] font-semibold text-[var(--foreground)] shrink-0 active:scale-95 transition-all cursor-pointer"
+                    >
+                      <Minimize2 className="size-3.5 text-[var(--primary)]" />
+                      <span>Minimize</span>
+                    </button>
+                  </div>
+
+                  <div className="h-1.5 w-full rounded-full bg-[var(--surface-3)] overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-[width] duration-200 ease-out bg-grad-btn ${
+                        fgUploadTask.status === "processing" ? "animate-pulse" : ""
+                      }`}
+                      style={{
+                        width: `${
+                          fgUploadTask.status === "processing"
+                            ? 100
+                            : fgUploadTask.progress || 2
+                        }%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
+
               {/* Sticky Footer Bar (Desktop only; mobile has sticky Share button in top header) */}
               <div className="hidden md:flex p-3.5 border-t border-[var(--border)] bg-[var(--surface)] items-center justify-end gap-2.5 shrink-0">
                 <button
                   type="button"
                   onClick={handleClose}
-                  disabled={loading}
-                  className="px-4 py-2 rounded-full text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-2)] transition-colors cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2 rounded-full text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
                 >
-                  Cancel
+                  {loading ? "Minimize" : "Cancel"}
                 </button>
                 <button
                   type="button"
@@ -1647,10 +1737,10 @@ const CreatePost = ({ open, setOpen }) => {
                   {loading ? (
                     <>
                       <Loader2 className="size-3.5 animate-spin" />
-                      <span>
-                        {files.length > 1
-                          ? `Uploading (${files.length})...`
-                          : "Sharing..."}
+                      <span className="tabular-nums">
+                        {fgUploadTask?.status === "processing"
+                          ? "Finishing up…"
+                          : `Uploading ${fgUploadTask?.progress || 0}%`}
                       </span>
                     </>
                   ) : (
