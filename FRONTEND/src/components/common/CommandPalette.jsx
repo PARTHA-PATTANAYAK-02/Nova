@@ -25,6 +25,7 @@ import {
   ArrowUp,
   ArrowDown,
   Hash,
+  X,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -112,10 +113,23 @@ const CommandPalette = () => {
   }, [open, query]);
 
   const runAction = useCallback((fn) => {
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
     setOpen(false);
     // Defer slightly so dialog closes cleanly before route change/modal open
     requestAnimationFrame(() => fn());
   }, []);
+
+  // Ensure mobile virtual keyboard & MobileBottomNav restore immediately on close
+  useEffect(() => {
+    if (!open && document.activeElement instanceof HTMLElement) {
+      const tag = document.activeElement.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA") {
+        document.activeElement.blur();
+      }
+    }
+  }, [open]);
 
   const palettes = (dark ? shadesDark : shadesLight).slice(0, 6);
   const profilePath = `/profile/${user?.username || user?._id}`;
@@ -155,10 +169,23 @@ const CommandPalette = () => {
             <kbd className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-[var(--surface-2)] text-[var(--muted-foreground)] border border-[var(--border)]">
               ESC
             </kbd>
+            <button
+              type="button"
+              onClick={() => {
+                if (document.activeElement instanceof HTMLElement) {
+                  document.activeElement.blur();
+                }
+                setOpen(false);
+              }}
+              aria-label="Close search"
+              className="sm:hidden size-7 rounded-full flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] bg-[var(--surface-2)]/80 active:scale-90 transition-all cursor-pointer shrink-0"
+            >
+              <X className="size-3.5" />
+            </button>
           </div>
 
           {/* Scrollable Results List */}
-          <Command.List className="max-h-[min(60dvh,420px)] overflow-y-auto p-2 space-y-1">
+          <Command.List className="max-h-[46dvh] sm:max-h-[min(60dvh,420px)] overflow-y-auto p-2 space-y-1">
             <Command.Empty className="py-10 text-center text-xs text-[var(--muted-foreground)]">
               {searching ? "Searching Nova…" : "No matching commands or people found."}
             </Command.Empty>

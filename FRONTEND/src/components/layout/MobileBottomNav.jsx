@@ -559,34 +559,22 @@ const MobileBottomNav = () => {
           {/* 3. CENTER NOTCH SPACER */}
           <div aria-hidden="true" />
 
-          {/* 4. PROFILE */}
-          <NavBtn
-            to={`/profile/${user?.username || user?._id}`}
-            active={
-              isActive(`/profile/${user?.username}`) ||
-              isActive(`/profile/${user?._id}`)
-            }
-            label="Profile"
-            onClick={() => setFabOpen(false)}
-            icon={
-              <span className="relative size-6 flex items-center justify-center">
-                <Avatar
-                  className={`size-6 transition-all ${
-                    isActive(`/profile/${user?.username}`) ||
-                    isActive(`/profile/${user?._id}`)
-                      ? "ring-2 ring-[var(--primary)] ring-offset-1 ring-offset-[var(--surface)]"
-                      : "ring-1 ring-[var(--border)]"
-                  }`}
-                >
-                  <AvatarImage src={user?.profilePicture} />
-                  <AvatarFallback className="text-[10px] font-bold">{initial}</AvatarFallback>
-                </Avatar>
-                {user?.showLastSeen !== false && (
-                  <span className="absolute -bottom-0.5 -right-0.5 size-2 rounded-full bg-emerald-500 ring-2 ring-[var(--surface)]" />
-                )}
-              </span>
-            }
-          />
+          {/* 4. QUICK SEARCH (Command Palette) */}
+          <div className="flex items-center justify-center">
+            <button
+              type="button"
+              onClick={() => {
+                setFabOpen(false);
+                setShowProfileMenu(false);
+                window.dispatchEvent(new CustomEvent("nova:open-command-palette"));
+              }}
+              aria-label="Quick Search"
+              title="Quick Search"
+              className="relative w-full h-14 flex flex-col items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-all duration-200 active:scale-90 outline-none focus:outline-none focus-visible:outline-none [-webkit-tap-highlight-color:transparent] cursor-pointer"
+            >
+              <Search className="size-5" strokeWidth={2} />
+            </button>
+          </div>
 
           {/* 5. SETTINGS / QUICK MENU */}
           <div className="flex items-center justify-center">
@@ -668,23 +656,6 @@ const MobileBottomNav = () => {
 
             <button
               onClick={() => {
-                setShowProfileMenu(false);
-                window.dispatchEvent(new CustomEvent("nova:open-command-palette"));
-              }}
-              className="
-                group w-full flex items-center gap-3 px-4 py-3
-                text-sm text-[var(--foreground)]
-                hover:bg-[var(--surface-2)] transition-all duration-200 outline-none
-              "
-            >
-              <span className="size-8 rounded-lg flex items-center justify-center bg-[var(--surface-2)] group-hover:bg-[var(--primary)]/12 transition-colors duration-200">
-                <Search className="size-4" />
-              </span>
-              <span className="flex-1 text-left font-medium">Quick Search</span>
-            </button>
-
-            <button
-              onClick={() => {
                 navigate(`/profile/${user?.username || user?._id}`, {
                   state: { tab: "saved" },
                 });
@@ -762,7 +733,7 @@ const NavBtn = ({ to, active, icon, label, onClick }) => {
         className={`
           relative w-full h-14 flex flex-col items-center justify-center
           transition-all duration-200 active:scale-90
-          outline-none cursor-pointer
+          outline-none focus:outline-none focus-visible:outline-none [-webkit-tap-highlight-color:transparent] cursor-pointer
           ${active ? "text-[var(--primary)]" : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"}
         `}
       >
