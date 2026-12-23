@@ -3,6 +3,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useSelector } from "react-redux";
 import { Link } from "react-router-dom";
 import SuggestedUsers from "@/components/users/SuggestedUsers";
+import TrendingCard from "@/components/layout/TrendingCard";
 import { getDisplayName } from "@/lib/utils";
 
 const FOOTER_LINKS = [
@@ -62,6 +63,9 @@ const RightSidebar = () => {
       <div className="nvs2-right-card">
         <SuggestedUsers />
       </div>
+
+      {/* TRENDING ON NOVA */}
+      <TrendingCard />
 
       {/* FOOTER */}
       <div className="px-1 pt-1 space-y-2.5">

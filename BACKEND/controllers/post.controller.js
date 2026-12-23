@@ -412,7 +412,18 @@ export const getAllPost = async (req, res) => {
       Math.max(Number.parseInt(req.query.limit, 10) || 10, 1),
       20,
     );
-    const rawPosts = await Post.find(PUBLISHED_FILTER)
+    const scope = String(req.query.scope || "").toLowerCase();
+    let filter = PUBLISHED_FILTER;
+    if (scope === "following" && req.id) {
+      const me = await User.findById(req.id).select("following").lean();
+      const allowedAuthors = [req.id, ...(me?.following || [])];
+      filter = {
+        ...PUBLISHED_FILTER,
+        author: { $in: allowedAuthors },
+      };
+    }
+
+    const rawPosts = await Post.find(filter)
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(limit + 1)
@@ -864,6 +875,7 @@ export const getPostsByTag = async (req, res) => {
     const posts = await Post.find({ caption: { $regex: tagRegex }, ...PUBLISHED_FILTER })
       .sort({ createdAt: -1 })
       .populate("author", "username profilePicture fullName")
+      .populate({ path: "collaborators", select: "username fullName profilePicture" })
       .populate({ path: "taggedUsers.user", select: "username fullName profilePicture" })
       .populate({
         path: "comments",
@@ -893,6 +905,7 @@ export const getExploreFeed = async (req, res) => {
       .sort({ createdAt: -1 })
       .limit(60)
       .populate("author", "username profilePicture fullName")
+      .populate({ path: "collaborators", select: "username fullName profilePicture" })
       .populate({ path: "taggedUsers.user", select: "username fullName profilePicture" })
       .populate({
         path: "repostOf",

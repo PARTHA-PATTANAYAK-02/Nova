@@ -4,7 +4,7 @@ import { useSelector } from "react-redux";
 import { ErrorState } from "@/components/common/RequestState";
 import { Loader2, Compass } from "lucide-react";
 
-const Posts = ({ requestState }) => {
+const Posts = ({ requestState, onSwitchToDiscover }) => {
   const { posts } = useSelector((s) => s.post);
   const loadMoreRef = useRef(null);
 
@@ -44,8 +44,18 @@ const Posts = ({ requestState }) => {
           Your feed is quiet
         </p>
         <p className="mt-1.5 text-sm text-[var(--muted-foreground)] max-w-xs mx-auto">
-          Follow people or create your first post to fill this space.
+          Follow creators or switch to Discover to see trending posts across Nova.
         </p>
+        {onSwitchToDiscover && (
+          <button
+            type="button"
+            onClick={onSwitchToDiscover}
+            className="mt-5 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[var(--primary)] text-white text-[13px] font-semibold shadow-sm hover:opacity-92 active:scale-[0.98] transition-all cursor-pointer outline-none focus-visible:!shadow-none"
+          >
+            <Compass className="size-4" strokeWidth={2.2} />
+            <span>Explore Discover</span>
+          </button>
+        )}
       </div>
     );
   }

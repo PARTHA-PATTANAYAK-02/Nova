@@ -247,6 +247,7 @@ function App() {
   const { user, selectedUser } = useSelector((store) => store.auth);
   const dispatch = useDispatch();
   const selectedUserRef = useRef(selectedUser);
+  const currentUserRef = useRef(user);
   const currentUserId = user?._id;
   const hasUser = Boolean(user);
 
@@ -324,6 +325,10 @@ function App() {
   useEffect(() => {
     selectedUserRef.current = selectedUser;
   }, [selectedUser]);
+
+  useEffect(() => {
+    currentUserRef.current = user;
+  }, [user]);
 
   useEffect(() => {
     dispatch(setSelectedPost(null));
@@ -481,7 +486,20 @@ function App() {
       });
 
       socketio.on("newPost", (newPost) => {
-        if (newPost?._id) dispatch(appendPost(newPost));
+        if (!newPost?._id) return;
+        const me = currentUserRef.current;
+        const authorId = (newPost.author?._id || newPost.author)?.toString();
+        const myId = me?._id?.toString();
+        const isSelf = Boolean(authorId && myId && authorId === myId);
+        const isFollowing = Boolean(
+          authorId &&
+            (me?.following || []).some(
+              (id) => (id?._id || id)?.toString() === authorId,
+            ),
+        );
+        if (isSelf || isFollowing) {
+          dispatch(appendPost(newPost));
+        }
       });
 
       socketio.on("postUpdated", (post) => {
