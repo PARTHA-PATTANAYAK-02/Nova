@@ -10,7 +10,9 @@ import messageRoute from "./routes/message.route.js";
 import storyRoute from "./routes/story.route.js";
 import collectionRoute from "./routes/collection.route.js";
 import aiRoute from "./routes/ai.route.js";
+import noteRoute from "./routes/note.route.js";
 import { removeLegacyStoryTtlIndex, startStoryCleanup } from "./utils/storyCleanup.js";
+import { startScheduledPostPublisher } from "./utils/scheduledPostPublisher.js";
 import { app, server } from "./socket/socket.js";
 
 const { server: serverConfig, client: clientConfig, runtime } = environment;
@@ -43,6 +45,7 @@ app.use("/api/v1/message", messageRoute);
 app.use("/api/v1/story", storyRoute);
 app.use("/api/v1/collection", collectionRoute);
 app.use("/api/v1/ai", aiRoute);
+app.use("/api/v1/note", noteRoute);
 
 const startServer = async () => {
   const databaseConnected = await connectDB();
@@ -54,6 +57,7 @@ const startServer = async () => {
 
   await removeLegacyStoryTtlIndex();
   startStoryCleanup();
+  startScheduledPostPublisher();
   server.listen(serverConfig.port, serverConfig.host, () => {
     console.log(
       `Server listening at http://${serverConfig.host}:${serverConfig.port}`,

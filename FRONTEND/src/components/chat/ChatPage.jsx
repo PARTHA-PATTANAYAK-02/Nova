@@ -5,6 +5,7 @@ import { setSelectedUser, updateUserLastSeen, updateFollowing } from "@/redux/au
 import { useBackButtonClose } from "@/hooks/useBackButtonClose";
 import MentionAutocomplete, { useMentionAutocomplete } from "@/components/common/MentionAutocomplete";
 import NovaAiPanel, { NovaAiOrb } from "@/components/chat/NovaAiPanel";
+import LiveNotesBar from "@/components/chat/LiveNotesBar";
 import {
   MessageCircle,
   Search,
@@ -1689,6 +1690,14 @@ const ChatPage = () => {
               ))}
             </div>
           </div>
+        )}
+
+        {/* Instagram-style 24h Live Notes bar */}
+        {!collapsed && (
+          <LiveNotesBar
+            user={user}
+            onOpenChat={(author) => openConversation(author)}
+          />
         )}
 
         {/* Contacts List */}

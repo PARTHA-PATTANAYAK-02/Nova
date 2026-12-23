@@ -758,6 +758,7 @@ export const getProfile = async (req, res) => {
       .select("-password")
       .populate({
         path: "posts",
+        match: { $or: [{ status: "published" }, { status: { $exists: false } }] },
         options: { sort: { createdAt: -1 } },
         populate: [
           { path: "author", select: "username fullName profilePicture" },

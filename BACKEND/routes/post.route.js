@@ -23,6 +23,8 @@ import {
   untagMeFromPost,
   getMyTaggedPosts,
   voteOnPoll,
+  getScheduledPosts,
+  publishScheduledPostNow,
 } from "../controllers/post.controller.js";
 
 const router = express.Router();
@@ -47,6 +49,8 @@ router.route("/:id/comment").post(isAuthenticated, addComment);
 router.route("/:id/comment/all").post(isAuthenticated, getCommentsOfPost);
 router.route("/delete/:id").delete(isAuthenticated, deletePost);
 router.route("/tagged/me").get(isAuthenticated, getMyTaggedPosts);
+router.route("/scheduled").get(isAuthenticated, getScheduledPosts);
+router.route("/:id/publish-now").post(isAuthenticated, publishScheduledPostNow);
 router.route("/:id/bookmark").get(isAuthenticated, bookmarkPost);
 router.route("/:id/untag").post(isAuthenticated, untagMeFromPost);
 router.route("/:id/poll/vote").post(isAuthenticated, voteOnPoll);

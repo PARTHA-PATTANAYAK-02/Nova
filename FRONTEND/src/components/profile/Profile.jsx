@@ -49,6 +49,7 @@ import {
   Users,
   UserMinus,
   BarChart3,
+  CalendarClock,
 } from "lucide-react";
 import {
   QrCodeIcon,
@@ -82,6 +83,7 @@ import SavedCollectionsSection from "@/components/profile/SavedCollectionsSectio
 import NovaQRCodeModal from "@/components/common/NovaQRCodeModal";
 import StoryCardModal from "@/components/feed/StoryCardModal";
 import CreatorInsightsModal from "@/components/profile/CreatorInsightsModal";
+import ScheduledPostsModal from "@/components/profile/ScheduledPostsModal";
 import {
   Dialog,
   DialogContent,
@@ -167,6 +169,7 @@ const Profile = () => {
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [storyCardOpen, setStoryCardOpen] = useState(false);
   const [insightsOpen, setInsightsOpen] = useState(false);
+  const [scheduledOpen, setScheduledOpen] = useState(false);
 
   /* ═══ Highlights State ═══ */
   const [highlights, setHighlights] = useState([]);
@@ -597,6 +600,15 @@ const Profile = () => {
         <div className="nova-profile__hero-actions">
           {isLoggedInUserProfile ? (
             <>
+              <button
+                type="button"
+                onClick={() => setScheduledOpen(true)}
+                className="nova-profile__hero-btn group"
+                title="Scheduled Posts"
+                aria-label="Open Scheduled Posts"
+              >
+                <CalendarClock className="size-4 text-amber-400 group-hover:scale-110 transition-transform" />
+              </button>
               <button
                 type="button"
                 onClick={() => setInsightsOpen(true)}
@@ -1897,11 +1909,17 @@ const Profile = () => {
 
       {/* ══════════════ CREATOR INSIGHTS MODAL ══════════════ */}
       {isLoggedInUserProfile && (
-        <CreatorInsightsModal
-          isOpen={insightsOpen}
-          onClose={() => setInsightsOpen(false)}
-          userProfile={userProfile}
-        />
+        <>
+          <CreatorInsightsModal
+            isOpen={insightsOpen}
+            onClose={() => setInsightsOpen(false)}
+            userProfile={userProfile}
+          />
+          <ScheduledPostsModal
+            isOpen={scheduledOpen}
+            onClose={() => setScheduledOpen(false)}
+          />
+        </>
       )}
     </div>
   );

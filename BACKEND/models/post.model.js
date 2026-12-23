@@ -35,9 +35,19 @@ const postSchema = new mongoose.Schema({
     ],
     expiresAt: { type: Date, default: null },
   },
+  status: {
+    type: String,
+    enum: ["published", "scheduled"],
+    default: "published",
+  },
+  scheduledFor: {
+    type: Date,
+    default: null,
+  },
 }, { timestamps: true });
 
 postSchema.index({ createdAt: -1 });
 postSchema.index({ author: 1, createdAt: -1 });
+postSchema.index({ status: 1, scheduledFor: 1 });
 
 export const Post = mongoose.model("Post", postSchema);

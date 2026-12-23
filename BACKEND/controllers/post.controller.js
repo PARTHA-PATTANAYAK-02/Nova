@@ -6,6 +6,11 @@ import { Comment } from "../models/comment.model.js";
 import { Notification } from "../models/notification.model.js";
 import { getReceiverSocketId, getReceiverSocketIds, io } from "../socket/socket.js";
 import { createAndEmitNotification } from "../utils/notifications.js";
+import { publishSingleScheduledPost } from "../utils/scheduledPostPublisher.js";
+
+const PUBLISHED_FILTER = {
+  $or: [{ status: "published" }, { status: { $exists: false } }],
+};
 import {
   generateAICaptionWithGemini,
   generateAICommentsWithGemini,
@@ -13,6 +18,41 @@ import {
 
 // Emit the fully populated post to every connected user so all open feeds,
 // comment dialogs and notification deep-links stay up to date in real time.
+export const getScheduledPosts = async (req, res) => {
+  try {
+    const posts = await Post.find({ author: req.id, status: "scheduled" })
+      .sort({ scheduledFor: 1 })
+      .populate({ path: "author", select: "username fullName profilePicture" })
+      .lean();
+    return res.status(200).json({ success: true, posts });
+  } catch (error) {
+    console.error("getScheduledPosts error:", error);
+    return res.status(500).json({ success: false, message: "Unable to load scheduled posts." });
+  }
+};
+
+export const publishScheduledPostNow = async (req, res) => {
+  try {
+    const post = await Post.findOne({
+      _id: req.params.id,
+      author: req.id,
+      status: "scheduled",
+    });
+    if (!post) {
+      return res.status(404).json({ success: false, message: "Scheduled post not found." });
+    }
+    const published = await publishSingleScheduledPost(post);
+    return res.status(200).json({
+      success: true,
+      message: "Post published now!",
+      post: published,
+    });
+  } catch (error) {
+    console.error("publishScheduledPostNow error:", error);
+    return res.status(500).json({ success: false, message: "Unable to publish post." });
+  }
+};
+
 export const voteOnPoll = async (req, res) => {
   try {
     const postId = req.params.id;
@@ -248,6 +288,28 @@ export const addNewPost = async (req, res) => {
       }
     }
 
+    let scheduledDate = null;
+    if (req.body.scheduledFor) {
+      const parsed = new Date(req.body.scheduledFor);
+      if (Number.isNaN(parsed.getTime())) {
+        return res.status(400).json({ success: false, message: "Invalid schedule date/time." });
+      }
+      const nowMs = Date.now();
+      if (parsed.getTime() < nowMs + 60 * 1000) {
+        return res.status(400).json({
+          success: false,
+          message: "Schedule time must be at least 1 minute in the future.",
+        });
+      }
+      if (parsed.getTime() > nowMs + 90 * 24 * 60 * 60 * 1000) {
+        return res.status(400).json({
+          success: false,
+          message: "Posts can be scheduled up to 90 days in advance.",
+        });
+      }
+      scheduledDate = parsed;
+    }
+
     const firstItem = uploadedMedia[0];
     const post = await Post.create({
       caption,
@@ -259,7 +321,24 @@ export const addNewPost = async (req, res) => {
       collaborators: validatedCollaborators,
       taggedUsers: validatedTaggedUsers,
       ...(parsedPoll ? { poll: parsedPoll } : {}),
+      ...(scheduledDate
+        ? { status: "scheduled", scheduledFor: scheduledDate }
+        : { status: "published", scheduledFor: null }),
     });
+
+    if (scheduledDate) {
+      await post.populate([
+        { path: "author", select: "username fullName profilePicture" },
+        { path: "collaborators", select: "username fullName profilePicture" },
+        { path: "taggedUsers.user", select: "username fullName profilePicture" },
+      ]);
+      return res.status(201).json({
+        message: "Post scheduled successfully!",
+        post,
+        scheduled: true,
+        success: true,
+      });
+    }
 
     const user = await User.findById(authorId);
     if (user) {
@@ -333,7 +412,7 @@ export const getAllPost = async (req, res) => {
       Math.max(Number.parseInt(req.query.limit, 10) || 10, 1),
       20,
     );
-    const rawPosts = await Post.find()
+    const rawPosts = await Post.find(PUBLISHED_FILTER)
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(limit + 1)
@@ -409,7 +488,7 @@ export const getPostById = async (req, res) => {
 export const getUserPost = async (req, res) => {
   try {
     const authorId = req.id;
-    const posts = await Post.find({ author: authorId })
+    const posts = await Post.find({ author: authorId, ...PUBLISHED_FILTER })
       .sort({ createdAt: -1 })
       .populate({
         path: "author",
@@ -782,7 +861,7 @@ export const getPostsByTag = async (req, res) => {
     const escapedTag = rawTag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const tagRegex = new RegExp(`#${escapedTag}(\\b|[\\s.,!?;:]|$)`, "i");
 
-    const posts = await Post.find({ caption: { $regex: tagRegex } })
+    const posts = await Post.find({ caption: { $regex: tagRegex }, ...PUBLISHED_FILTER })
       .sort({ createdAt: -1 })
       .populate("author", "username profilePicture fullName")
       .populate({ path: "taggedUsers.user", select: "username fullName profilePicture" })
@@ -810,7 +889,7 @@ export const getPostsByTag = async (req, res) => {
 /* ══════════════ EXPLORE FEED & TRENDING HASHTAGS ══════════════ */
 export const getExploreFeed = async (req, res) => {
   try {
-    const posts = await Post.find()
+    const posts = await Post.find(PUBLISHED_FILTER)
       .sort({ createdAt: -1 })
       .limit(60)
       .populate("author", "username profilePicture fullName")
@@ -1205,7 +1284,7 @@ export const untagMeFromPost = async (req, res) => {
 export const getMyTaggedPosts = async (req, res) => {
   try {
     const userId = req.id;
-    const posts = await Post.find({ "taggedUsers.user": userId })
+    const posts = await Post.find({ "taggedUsers.user": userId, ...PUBLISHED_FILTER })
       .sort({ createdAt: -1 })
       .populate("author", "username fullName profilePicture")
       .populate("collaborators", "username fullName profilePicture")

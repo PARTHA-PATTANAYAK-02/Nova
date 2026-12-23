@@ -25,6 +25,7 @@ import {
   Users,
   UserPlus,
   BarChart2,
+  CalendarClock,
 } from "lucide-react";
 import { TagIcon } from "@animateicons/react/lucide";
 import AnimatedIcon from "@/components/common/AnimatedIcon";
@@ -78,6 +79,10 @@ const CreatePost = ({ open, setOpen }) => {
   const [pollQuestion, setPollQuestion] = useState("");
   const [pollOptions, setPollOptions] = useState(["", ""]);
   const [pollDurationHours, setPollDurationHours] = useState(24);
+
+  // Schedule Post states
+  const [scheduleEnabled, setScheduleEnabled] = useState(false);
+  const [scheduledAt, setScheduledAt] = useState("");
   const [pendingTagCoords, setPendingTagCoords] = useState(null);
   const [tagSearchQuery, setTagSearchQuery] = useState("");
   const [userSearchResults, setUserSearchResults] = useState([]);
@@ -434,6 +439,8 @@ const CreatePost = ({ open, setOpen }) => {
     setPollQuestion("");
     setPollOptions(["", ""]);
     setPollDurationHours(24);
+    setScheduleEnabled(false);
+    setScheduledAt("");
     setTaggedUsers([]);
     setPendingTagCoords(null);
     setTagModalOpen(false);
@@ -571,19 +578,34 @@ const CreatePost = ({ open, setOpen }) => {
         );
       }
 
+      // Append optional scheduled publish time
+      if (scheduleEnabled) {
+        const dt = scheduledAt ? new Date(scheduledAt) : null;
+        if (!dt || Number.isNaN(dt.getTime()) || dt.getTime() < Date.now() + 60 * 1000) {
+          toast.error("Choose a valid date/time at least 1 minute in the future.");
+          setLoading(false);
+          return;
+        }
+        fd.append("scheduledFor", dt.toISOString());
+      }
+
       const res = await axios.post(apiUrl("/api/v1/post/addpost"), fd, {
         headers: { "Content-Type": "multipart/form-data" },
         withCredentials: true,
       });
 
-      if (res.data?.post) {
-        dispatch(setPosts([res.data.post, ...posts]));
+      if (res.data?.scheduled) {
+        toast.success("Post scheduled! Manage it from your Profile.");
+      } else {
+        if (res.data?.post) {
+          dispatch(setPosts([res.data.post, ...posts]));
+        }
+        toast.success(
+          files.length > 1
+            ? `Carousel post with ${files.length} items shared!`
+            : "Post shared successfully!"
+        );
       }
-      toast.success(
-        files.length > 1
-          ? `Carousel post with ${files.length} items shared!`
-          : "Post shared successfully!"
-      );
       handleClose(true);
     } catch (error) {
       console.error(error);
@@ -1340,6 +1362,80 @@ const CreatePost = ({ open, setOpen }) => {
                     </div>
                   )}
                 </div>
+                {/* ── OPTIONAL SCHEDULE POST (PUBLISH LATER) ── */}
+                <div className="p-3 rounded-2xl bg-[var(--surface-2)]/60 border border-[var(--border)] space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--foreground)]">
+                      <CalendarClock size={13} className="text-cyan-400" />
+                      <span>Schedule Post (Publish Later)</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setScheduleEnabled((prev) => {
+                          const next = !prev;
+                          if (next && !scheduledAt) {
+                            const d = new Date(Date.now() + 60 * 60 * 1000);
+                            const pad = (n) => String(n).padStart(2, "0");
+                            setScheduledAt(
+                              `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+                            );
+                          }
+                          return next;
+                        });
+                      }}
+                      className={`relative w-10 h-5.5 rounded-full transition-colors cursor-pointer ${
+                        scheduleEnabled ? "bg-[var(--primary)]" : "bg-[var(--surface-3)] border border-[var(--border)]"
+                      }`}
+                      aria-label="Toggle schedule post"
+                    >
+                      <span
+                        className={`block size-4 rounded-full bg-white shadow transition-transform ${
+                          scheduleEnabled ? "translate-x-5" : "translate-x-0.5"
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  {scheduleEnabled && (
+                    <div className="space-y-2 pt-1">
+                      <input
+                        type="datetime-local"
+                        value={scheduledAt}
+                        onChange={(e) => setScheduledAt(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-xs text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]"
+                      />
+                      <div className="flex flex-wrap gap-1.5">
+                        {[
+                          { label: "+1 hour", offsetHours: 1 },
+                          { label: "Tomorrow 9 AM", preset: "tmrw9" },
+                          { label: "Tomorrow 8 PM", preset: "tmrw20" },
+                        ].map((q) => (
+                          <button
+                            key={q.label}
+                            type="button"
+                            onClick={() => {
+                              const d = new Date();
+                              if (q.offsetHours) {
+                                d.setHours(d.getHours() + q.offsetHours);
+                              } else {
+                                d.setDate(d.getDate() + 1);
+                                d.setHours(q.preset === "tmrw9" ? 9 : 20, 0, 0, 0);
+                              }
+                              const pad = (n) => String(n).padStart(2, "0");
+                              setScheduledAt(
+                                `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+                              );
+                            }}
+                            className="px-2.5 py-1 rounded-full text-[10.5px] font-semibold bg-[var(--surface)] border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:border-[var(--primary)]/50 cursor-pointer"
+                          >
+                            {q.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* Sticky Footer Bar */}
@@ -1369,7 +1465,9 @@ const CreatePost = ({ open, setOpen }) => {
                     </>
                   ) : (
                     <span>
-                      {files.length > 1
+                      {scheduleEnabled
+                        ? "Schedule Post"
+                        : files.length > 1
                         ? `Share Carousel (${files.length})`
                         : "Share Post"}
                     </span>
