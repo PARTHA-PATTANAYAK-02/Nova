@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from "react";
+// eslint-disable-next-line no-unused-vars -- used in JSX as <motion.*>
+import { AnimatePresence, motion } from "framer-motion";
 import {
-  Heart, Home, MessageCircle, PlusSquare, LogOut, Search, Compass, Settings, X, User, Trash2,
+  Bookmark, ChevronRight, Heart, Home, LayoutGrid, MessageCircle, Plus, PlusSquare, LogOut, Search, Compass, Settings, X, User, Trash2,
 } from "lucide-react";
+import { useBackButtonClose } from "@/hooks/useBackButtonClose";
 import {
   HouseIcon,
   CompassIcon,
@@ -38,12 +41,23 @@ const MobileBottomNav = () => {
   const { likeNotification, unreadCount } = useSelector(
     (store) => store.realTimeNotification,
   );
+  const unreadMessageCount = (likeNotification || []).filter(
+    (n) => n?.type === "message" && !n?.read
+  ).length;
   const location = useLocation();
   const [open, setOpen] = useState(false);
+  const [fabOpen, setFabOpen] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [profileMenuMounted, setProfileMenuMounted] = useState(false);
 
   const [keyboardOpen, setKeyboardOpen] = useState(false);
+
+  useBackButtonClose(fabOpen, () => setFabOpen(false));
+
+  // Close radial menu whenever route changes
+  useEffect(() => {
+    setFabOpen(false);
+  }, [location.pathname]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -188,13 +202,26 @@ const MobileBottomNav = () => {
 
   return (
     <>
-      {/* ── NATIVE EDGE-TO-EDGE BOTTOM NAV ─────────────────── */}
+      {/* ── RADIAL FAB BACKDROP ──────────────────────────── */}
+      <AnimatePresence>
+        {fabOpen && (
+          <motion.div
+            key="nova-fab-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18, ease: "easeOut" }}
+            onClick={() => setFabOpen(false)}
+            className="md:hidden fixed inset-0 z-40 bg-black/35 backdrop-blur-[2px]"
+            aria-hidden="true"
+          />
+        )}
+      </AnimatePresence>
+
+      {/* ── NOTCHED CURVED BOTTOM NAV (THEME-MATCHED) ────── */}
       <nav
         className={`
           md:hidden fixed bottom-0 inset-x-0 z-50
-          bg-[var(--surface)]/95 backdrop-blur-2xl
-          rounded-t-[22px] border-t border-[var(--border)]/80
-          shadow-[0_-4px_20px_rgba(0,0,0,0.12)]
           transition-transform duration-300 ease-out
           ${
             keyboardOpen
@@ -204,107 +231,215 @@ const MobileBottomNav = () => {
         `}
         style={{
           paddingBottom: "env(safe-area-inset-bottom, 0px)",
+          filter: "drop-shadow(0 -8px 22px rgba(0, 0, 0, 0.28))",
         }}
       >
-        <div className="h-14 max-w-md mx-auto grid grid-cols-6 items-center px-1">
-          {/* HOME */}
-          <NavBtn
-            to="/"
-            active={isActive("/")}
-            icon={<HouseIcon size={21} />}
-            label="Home"
-            onClick={() => dispatch(setSelectedPost(null))}
-          />
+        {/* Solid safe-area extension matching bar surface */}
+        <div
+          aria-hidden="true"
+          className="absolute bottom-0 inset-x-0"
+          style={{
+            height: "env(safe-area-inset-bottom, 0px)",
+            background: "var(--surface)",
+          }}
+        />
 
-          {/* EXPLORE */}
-          <NavBtn
-            to="/explore"
-            active={isActive("/explore") || isActive("/search")}
-            icon={<CompassIcon size={21} />}
-            label="Explore"
-          />
+        {/* Curved notched SVG bar background */}
+        <div className="relative h-[62px] max-w-md mx-auto">
+          <svg
+            viewBox="0 0 375 62"
+            preserveAspectRatio="none"
+            className="absolute inset-0 w-full h-full pointer-events-none"
+            aria-hidden="true"
+          >
+            <path
+              d="M0,20 Q0,2 18,2 L128,2 C145,2 153,8 158,20 C165,36 175,44 187.5,44 C200,44 210,36 217,20 C222,8 230,2 247,2 L357,2 Q375,2 375,20 L375,62 L0,62 Z"
+              fill="var(--surface)"
+              stroke="var(--border)"
+              strokeWidth="1"
+              vectorEffect="non-scaling-stroke"
+            />
+          </svg>
 
-          {/* CREATE — centered action button */}
-          <div className="flex items-center justify-center">
-            <button
-              onClick={() => setOpen(true)}
-              aria-label="Create post"
-              title="Create post"
-              className="
-                group relative
-                w-10 h-10 rounded-2xl
-                bg-grad-btn text-white
-                flex items-center justify-center
-                shadow-[0_4px_14px_-2px_rgba(var(--primary-rgb),0.4)]
-                hover:brightness-110 active:scale-90
-                transition-all duration-200
-                outline-none cursor-pointer
-              "
+          {/* ── CENTER RADIAL QUICK-ACTION BUBBLES (z-30 ABOVE nav grid!) ── */}
+          <div className="pointer-events-none absolute left-1/2 -top-0.5 -translate-x-1/2 z-30 flex items-center justify-center">
+            <AnimatePresence>
+              {fabOpen &&
+                [
+                  {
+                    key: "explore",
+                    label: "Explore",
+                    x: -72,
+                    y: -52,
+                    delay: 0.02,
+                    icon: <Search className="size-4.5" strokeWidth={2.2} />,
+                    accentClass:
+                      "bg-[var(--surface-2)] text-[var(--primary)] border-[var(--primary)]/40",
+                    onClick: () => {
+                      setFabOpen(false);
+                      navigate("/explore");
+                    },
+                  },
+                  {
+                    key: "create",
+                    label: "New Post",
+                    x: 0,
+                    y: -90,
+                    delay: 0.06,
+                    icon: <PlusSquare className="size-4.5" strokeWidth={2.2} />,
+                    accentClass:
+                      "bg-grad-btn text-white border-white/25",
+                    onClick: () => {
+                      setFabOpen(false);
+                      setOpen(true);
+                    },
+                  },
+                  {
+                    key: "chat",
+                    label: "Messages",
+                    x: 72,
+                    y: -52,
+                    delay: 0.1,
+                    icon: <MessageCircle className="size-4.5" strokeWidth={2.2} />,
+                    accentClass:
+                      "bg-[var(--surface-2)] text-[var(--foreground)] border-[var(--border)]",
+                    onClick: () => {
+                      setFabOpen(false);
+                      navigate("/chat");
+                    },
+                  },
+                ].map((act) => (
+                  <motion.button
+                    key={act.key}
+                    type="button"
+                    aria-label={act.label}
+                    title={act.label}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      act.onClick();
+                    }}
+                    initial={{ opacity: 0, x: 0, y: 8, scale: 0.35 }}
+                    animate={{ opacity: 1, x: act.x, y: act.y, scale: 1 }}
+                    exit={{ opacity: 0, x: 0, y: 8, scale: 0.35 }}
+                    transition={{
+                      type: "spring",
+                      stiffness: 420,
+                      damping: 26,
+                      mass: 0.75,
+                      delay: fabOpen ? act.delay : 0,
+                    }}
+                    whileTap={{ scale: 0.88 }}
+                    className="pointer-events-auto absolute flex flex-col items-center gap-1 cursor-pointer outline-none"
+                  >
+                    <span
+                      className={`relative size-11 rounded-full border flex items-center justify-center shadow-[0_12px_28px_-8px_rgba(0,0,0,0.52)] ${act.accentClass}`}
+                    >
+                      {act.icon}
+                      {act.key === "chat" && unreadMessageCount > 0 && (
+                        <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold bg-rose-500 text-white border-2 border-[var(--surface)] shadow-sm">
+                          {unreadMessageCount > 9 ? "9+" : unreadMessageCount}
+                        </span>
+                      )}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-[var(--surface)]/95 border border-[var(--border)] text-[9.5px] font-semibold text-[var(--foreground)] shadow-sm whitespace-nowrap">
+                      {act.label}
+                    </span>
+                  </motion.button>
+                ))}
+            </AnimatePresence>
+
+            {/* Center floating `+` ↔ `×` button cradled in the curved notch */}
+            <motion.button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowProfileMenu(false);
+                setFabOpen((v) => !v);
+              }}
+              whileTap={{ scale: 0.88 }}
+              aria-label={fabOpen ? "Close quick actions" : "Open quick actions"}
+              aria-expanded={fabOpen}
+              className={`
+                pointer-events-auto relative z-30 size-12 -translate-y-2 rounded-full
+                flex items-center justify-center cursor-pointer outline-none
+                transition-colors duration-200
+                ${
+                  fabOpen
+                    ? "bg-[var(--surface-2)] text-[var(--foreground)] border border-[var(--border)] shadow-[0_10px_26px_-8px_rgba(0,0,0,0.5)]"
+                    : "bg-grad-btn text-white border border-white/20 shadow-[0_12px_26px_-6px_var(--glow-strong)]"
+                }
+              `}
             >
-              <SquarePlusIcon size={21} className="transition-transform group-hover:scale-110 duration-200" />
-            </button>
+              <motion.span
+                animate={{ rotate: fabOpen ? 135 : 0 }}
+                transition={{ type: "spring", stiffness: 420, damping: 26 }}
+                className="flex items-center justify-center"
+              >
+                <Plus className="size-5.5" strokeWidth={2.5} />
+              </motion.span>
+              {!fabOpen && unreadMessageCount > 0 && (
+                <span
+                  aria-label={`${unreadMessageCount} unread messages`}
+                  className="absolute top-0.5 right-0.5 size-2.5 rounded-full bg-rose-500 ring-2 ring-[var(--surface)] animate-pulse"
+                />
+              )}
+            </motion.button>
           </div>
 
-          {/* CHAT */}
-          <NavBtn
-            to="/chat"
-            active={isActive("/chat")}
-            icon={<MessageCircleIcon size={21} />}
-            label="Chat"
-          />
+          {/* 5-slot nav grid (empty middle slot reserves space for notch FAB) */}
+          <div className="relative z-10 h-full grid grid-cols-5 items-center px-1.5 pt-1">
+            {/* 1. HOME */}
+            <NavBtn
+              to="/"
+              active={isActive("/")}
+              icon={<HouseIcon size={21} />}
+              label="Home"
+              onClick={() => {
+                setFabOpen(false);
+                dispatch(setSelectedPost(null));
+              }}
+            />
 
-          {/* NOTIFICATIONS */}
-          <div className="flex items-center justify-center">
-            <Popover onOpenChange={handleNotificationsOpen}>
-              <PopoverTrigger asChild>
-                <button
-                  aria-label="Notifications"
-                  title="Notifications"
-                  className={`
-                    relative w-full h-14 flex flex-col items-center justify-center
-                    transition-all duration-200 active:scale-90
-                    outline-none cursor-pointer
-                    ${
-                      isActive("/notifications")
-                        ? "text-[var(--primary)]"
-                        : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
-                    }
-                  `}
-                >
-                  {isActive("/notifications") && (
-                    <span className="absolute top-0 h-[2.5px] w-6 rounded-full bg-grad-btn shadow-[0_0_8px_var(--primary)]" />
-                  )}
-                  <div
+            {/* 2. NOTIFICATIONS */}
+            <div className="flex items-center justify-center">
+              <Popover onOpenChange={(isOpen) => {
+                if (isOpen) setFabOpen(false);
+                handleNotificationsOpen(isOpen);
+              }}>
+                <PopoverTrigger asChild>
+                  <button
+                    aria-label="Notifications"
+                    title="Notifications"
                     className={`
-                      relative px-3 py-1.5 rounded-full flex items-center justify-center
-                      transition-all duration-200
+                      relative w-full h-14 flex flex-col items-center justify-center
+                      transition-all duration-200 active:scale-90
+                      outline-none cursor-pointer
                       ${
                         isActive("/notifications")
-                          ? "bg-[var(--primary)]/15 scale-105 shadow-[0_0_12px_rgba(var(--primary-rgb),0.2)]"
-                          : "hover:bg-[var(--surface-2)]/60"
+                          ? "text-[var(--primary)]"
+                          : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
                       }
                     `}
                   >
-                    <BellRingIcon
-                      size={21}
-                      className={`transition-transform duration-200 ${
-                        unreadCount > 0 ? "scale-105" : ""
-                      }`}
-                    />
-                    {unreadCount > 0 && (
-                      <span className="
-                        absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center
-                        rounded-full px-1 text-[9px] font-bold
-                        bg-[var(--accent)] text-white
-                        border-2 border-[var(--surface)]
-                        shadow-sm
-                      ">
-                        {unreadCount > 9 ? "9+" : unreadCount}
-                      </span>
+                    <div className="relative flex items-center justify-center">
+                      <BellRingIcon size={21} />
+                      {unreadCount > 0 && (
+                        <span className="
+                          absolute -top-1.5 -right-2 flex h-4 min-w-4 items-center justify-center
+                          rounded-full px-1 text-[9px] font-bold
+                          bg-[var(--primary)] text-white
+                          border-2 border-[var(--surface)]
+                          shadow-sm
+                        ">
+                          {unreadCount > 9 ? "9+" : unreadCount}
+                        </span>
+                      )}
+                    </div>
+                    {isActive("/notifications") && (
+                      <span className="mt-1 size-1.5 rounded-full bg-[var(--primary)]" />
                     )}
-                  </div>
-                </button>
-              </PopoverTrigger>
+                  </button>
+                </PopoverTrigger>
 
             <PopoverContent
               side="top"
@@ -421,49 +556,63 @@ const MobileBottomNav = () => {
           </Popover>
         </div>
 
-          {/* PROFILE */}
+          {/* 3. CENTER NOTCH SPACER */}
+          <div aria-hidden="true" />
+
+          {/* 4. PROFILE */}
+          <NavBtn
+            to={`/profile/${user?.username || user?._id}`}
+            active={
+              isActive(`/profile/${user?.username}`) ||
+              isActive(`/profile/${user?._id}`)
+            }
+            label="Profile"
+            onClick={() => setFabOpen(false)}
+            icon={
+              <span className="relative size-6 flex items-center justify-center">
+                <Avatar
+                  className={`size-6 transition-all ${
+                    isActive(`/profile/${user?.username}`) ||
+                    isActive(`/profile/${user?._id}`)
+                      ? "ring-2 ring-[var(--primary)] ring-offset-1 ring-offset-[var(--surface)]"
+                      : "ring-1 ring-[var(--border)]"
+                  }`}
+                >
+                  <AvatarImage src={user?.profilePicture} />
+                  <AvatarFallback className="text-[10px] font-bold">{initial}</AvatarFallback>
+                </Avatar>
+                {user?.showLastSeen !== false && (
+                  <span className="absolute -bottom-0.5 -right-0.5 size-2 rounded-full bg-emerald-500 ring-2 ring-[var(--surface)]" />
+                )}
+              </span>
+            }
+          />
+
+          {/* 5. SETTINGS / QUICK MENU */}
           <div className="flex items-center justify-center">
             <button
-              onClick={() => setShowProfileMenu((v) => !v)}
-              aria-label="Profile menu"
-              title="Profile"
-              className="
+              onClick={() => {
+                setFabOpen(false);
+                setShowProfileMenu((v) => !v);
+              }}
+              aria-label="Settings and menu"
+              title="Menu"
+              className={`
                 relative w-full h-14 flex flex-col items-center justify-center
-                transition-all duration-200
-                active:scale-90 outline-none cursor-pointer
-              "
+                transition-all duration-200 active:scale-90 outline-none cursor-pointer
+                ${
+                  showProfileMenu || isActive("/settings")
+                    ? "text-[var(--primary)]"
+                    : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+                }
+              `}
             >
-              {(isActive(`/profile/${user?.username}`) || isActive(`/profile/${user?._id}`) || showProfileMenu) && (
-                <span className="absolute top-0 h-[2.5px] w-6 rounded-full bg-grad-btn shadow-[0_0_8px_var(--primary)]" />
+              <LayoutGrid className="size-5" strokeWidth={2} />
+              {(showProfileMenu || isActive("/settings")) && (
+                <span className="mt-1 size-1.5 rounded-full bg-[var(--primary)]" />
               )}
-              <div
-                className={`
-                  relative p-1 rounded-full flex items-center justify-center
-                  transition-all duration-200
-                  ${
-                    isActive(`/profile/${user?.username}`) || isActive(`/profile/${user?._id}`) || showProfileMenu
-                      ? "bg-[var(--primary)]/15 scale-105 shadow-[0_0_12px_rgba(var(--primary-rgb),0.2)]"
-                      : "hover:bg-[var(--surface-2)]/60"
-                  }
-                `}
-              >
-                <span className="relative size-7 flex items-center justify-center">
-                  <Avatar
-                    className={`size-7 transition-all ${
-                      showProfileMenu || isActive(`/profile/${user?.username}`) || isActive(`/profile/${user?._id}`)
-                        ? "ring-2 ring-[var(--primary)] ring-offset-2 ring-offset-[var(--surface)] shadow-[0_0_8px_rgba(var(--primary-rgb),0.5)]"
-                        : "ring-1 ring-[var(--border)]"
-                    }`}
-                  >
-                    <AvatarImage src={user?.profilePicture} />
-                    <AvatarFallback className="text-[11px] font-bold">{initial}</AvatarFallback>
-                  </Avatar>
-                  {user?.showLastSeen !== false && (
-                    <span className="absolute -bottom-0.5 -right-0.5 size-2 rounded-full bg-emerald-500 ring-2 ring-[var(--surface)]" />
-                  )}
-                </span>
-              </div>
             </button>
+          </div>
           </div>
         </div>
       </nav>
@@ -492,26 +641,53 @@ const MobileBottomNav = () => {
               }
             `}
           >
-            <div className="px-4 py-3.5 border-b border-[var(--border)]/60">
+            <button
+              type="button"
+              onClick={() => {
+                navigate(`/profile/${user?.username || user?._id}`);
+                setShowProfileMenu(false);
+              }}
+              className="group w-full px-4 py-3.5 border-b border-[var(--border)]/60 hover:bg-[var(--surface-2)]/70 transition-colors text-left cursor-pointer outline-none"
+            >
               <div className="flex items-center gap-3">
-                <Avatar className="size-10">
+                <Avatar className="size-10 ring-1 ring-[var(--border)] group-hover:ring-[var(--primary)]/50 transition-all">
                   <AvatarImage src={user?.profilePicture} />
                   <AvatarFallback>{initial}</AvatarFallback>
                 </Avatar>
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold text-[var(--foreground)] truncate">
                     {getDisplayName(user)}
                   </p>
                   <p className="text-[11px] text-[var(--muted-foreground)] truncate">
-                    {user?.username ? `@${user.username}` : "Set username"}
+                    {user?.username ? `@${user.username}` : "View profile"}
                   </p>
                 </div>
+                <ChevronRight className="size-4 text-[var(--muted-foreground)] group-hover:text-[var(--foreground)] group-hover:translate-x-0.5 transition-all shrink-0" />
               </div>
-            </div>
+            </button>
 
             <button
               onClick={() => {
-                navigate(`/profile/${user?.username || user?._id}`);
+                setShowProfileMenu(false);
+                window.dispatchEvent(new CustomEvent("nova:open-command-palette"));
+              }}
+              className="
+                group w-full flex items-center gap-3 px-4 py-3
+                text-sm text-[var(--foreground)]
+                hover:bg-[var(--surface-2)] transition-all duration-200 outline-none
+              "
+            >
+              <span className="size-8 rounded-lg flex items-center justify-center bg-[var(--surface-2)] group-hover:bg-[var(--primary)]/12 transition-colors duration-200">
+                <Search className="size-4" />
+              </span>
+              <span className="flex-1 text-left font-medium">Quick Search</span>
+            </button>
+
+            <button
+              onClick={() => {
+                navigate(`/profile/${user?.username || user?._id}`, {
+                  state: { tab: "saved" },
+                });
                 setShowProfileMenu(false);
               }}
               className="
@@ -521,9 +697,9 @@ const MobileBottomNav = () => {
               "
             >
               <span className="size-8 rounded-lg flex items-center justify-center bg-[var(--surface-2)] group-hover:bg-[var(--primary)]/12 transition-colors duration-200">
-                <UserIcon size={16} />
+                <Bookmark className="size-4" />
               </span>
-              <span className="flex-1 text-left font-medium">View Profile</span>
+              <span className="flex-1 text-left font-medium">Saved</span>
             </button>
 
             <button
@@ -590,25 +766,11 @@ const NavBtn = ({ to, active, icon, label, onClick }) => {
           ${active ? "text-[var(--primary)]" : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"}
         `}
       >
-        {/* Top accent bar indicator when active */}
+        {/* Minimal dot active indicator (matching reference style, theme-matched color) */}
+        <div className="flex items-center justify-center">{icon}</div>
         {active && (
-          <span className="absolute top-0 h-[2.5px] w-6 rounded-full bg-grad-btn shadow-[0_0_8px_var(--primary)]" />
+          <span className="mt-1 size-1.5 rounded-full bg-[var(--primary)] shadow-[0_0_6px_var(--primary)]" />
         )}
-
-        {/* Pill background highlight when active */}
-        <div
-          className={`
-            relative px-3 py-1.5 rounded-full flex items-center justify-center
-            transition-all duration-200
-            ${
-              active
-                ? "bg-[var(--primary)]/15 scale-105 shadow-[0_0_12px_rgba(var(--primary-rgb),0.2)]"
-                : "hover:bg-[var(--surface-2)]/60"
-            }
-          `}
-        >
-          {icon}
-        </div>
       </Link>
     </div>
   );
