@@ -847,10 +847,30 @@ export const toggleLikePulseReply = async (req, res) => {
   }
 };
 
-/* ══════════════ USER PULSES (FOR PROFILE PULSE TAB) ══════════════ */
+/* ══════════════ SAVED (BOOKMARKED) PULSES FOR LOGGED-IN USER ══════════════ */
+export const getSavedPulses = async (req, res) => {
+  try {
+    const pulses = await Pulse.find({ bookmarks: req.id })
+      .sort({ createdAt: -1 })
+      .limit(100)
+      .populate("author", AUTHOR_SELECT)
+      .lean();
+
+    return res.status(200).json({
+      success: true,
+      pulses,
+    });
+  } catch (error) {
+    console.error("getSavedPulses error:", error);
+    return res.status(500).json({ success: false, message: "Unable to load saved Pulses." });
+  }
+};
+
+/* ══════════════ USER PULSES (FOR PROFILE PULSE TAB: PULSES / REPLIES / LIKES + STATS) ══════════════ */
 export const getUserPulses = async (req, res) => {
   try {
     const rawId = String(req.params.id || "").trim().replace(/^@/, "");
+    const tab = String(req.query.tab || "pulses").toLowerCase();
     if (!rawId) {
       return res.status(400).json({ success: false, message: "User identifier required." });
     }
@@ -869,15 +889,77 @@ export const getUserPulses = async (req, res) => {
       targetUserId = found._id;
     }
 
-    const pulses = await Pulse.find({ author: targetUserId })
+    const isSelf = String(targetUserId) === String(req.id);
+
+    // Lightweight aggregate engagement stats from user's own Pulses
+    const authoredPulses = await Pulse.find({ author: targetUserId })
       .sort({ createdAt: -1 })
-      .limit(50)
+      .limit(100)
       .populate("author", AUTHOR_SELECT)
       .lean();
 
+    const stats = authoredPulses.reduce(
+      (acc, p) => {
+        acc.totalPulses += 1;
+        acc.totalLikes += p.likes?.length || 0;
+        acc.totalReplies += p.replyCount || 0;
+        acc.totalReposts += p.reposts?.length || 0;
+        if (p.type === "poll" && Array.isArray(p.poll?.options)) {
+          acc.totalVotes += p.poll.options.reduce(
+            (s, opt) => s + (opt.votes?.length || 0),
+            0
+          );
+        }
+        return acc;
+      },
+      { totalPulses: 0, totalLikes: 0, totalReplies: 0, totalReposts: 0, totalVotes: 0 }
+    );
+
+    if (tab === "replies") {
+      const replies = await PulseReply.find({ author: targetUserId })
+        .sort({ createdAt: -1 })
+        .limit(50)
+        .populate("author", AUTHOR_SELECT)
+        .populate({
+          path: "pulse",
+          select: "title content type topic author poll.question createdAt",
+          populate: { path: "author", select: AUTHOR_SELECT },
+        })
+        .lean();
+
+      return res.status(200).json({
+        success: true,
+        replies: replies.filter((r) => Boolean(r.pulse)),
+        stats,
+      });
+    }
+
+    if (tab === "likes") {
+      if (!isSelf) {
+        return res.status(403).json({
+          success: false,
+          private: true,
+          message: "Liked Pulses are private.",
+        });
+      }
+
+      const likedPulses = await Pulse.find({ likes: targetUserId })
+        .sort({ createdAt: -1 })
+        .limit(50)
+        .populate("author", AUTHOR_SELECT)
+        .lean();
+
+      return res.status(200).json({
+        success: true,
+        pulses: likedPulses,
+        stats,
+      });
+    }
+
     return res.status(200).json({
       success: true,
-      pulses,
+      pulses: authoredPulses.slice(0, 50),
+      stats,
     });
   } catch (error) {
     console.error("getUserPulses error:", error);

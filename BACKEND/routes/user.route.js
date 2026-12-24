@@ -7,6 +7,7 @@ import {
   getCurrentUser,
   getActiveSessions,
   getNotifySubscriptionStatus,
+  getPreferenceLists,
   getProfile,
   getSuggestedUsers,
   login,
@@ -69,6 +70,7 @@ router.route("/push/unsubscribe").post(isAuthenticated, unsubscribePush);
 router.route("/push/test").post(isAuthenticated, sendTestPush);
 router.route("/notify/:id").get(isAuthenticated, getNotifySubscriptionStatus);
 router.route("/notify/:id").post(isAuthenticated, toggleNotifySubscription);
+router.route("/preferences/lists").get(isAuthenticated, getPreferenceLists);
 router.route("/:id/profile").get(isAuthenticated, getProfile);
 router
   .route("/profile/edit")

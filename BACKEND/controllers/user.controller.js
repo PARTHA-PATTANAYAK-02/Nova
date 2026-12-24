@@ -1310,3 +1310,23 @@ export const toggleNotifySubscription = async (req, res) => {
     return res.status(500).json({ success: false, message: "Unable to update alert setting." });
   }
 };
+
+/* ══════════════ PREFERENCE LISTS (CREATOR BELL & PULSE MUTED) ══════════════ */
+export const getPreferenceLists = async (req, res) => {
+  try {
+    const me = await User.findById(req.id)
+      .select("notifyFromUsers pulseMutedUsers")
+      .populate("notifyFromUsers", "username fullName profilePicture")
+      .populate("pulseMutedUsers", "username fullName profilePicture")
+      .lean();
+
+    return res.status(200).json({
+      success: true,
+      notifyFromUsers: (me?.notifyFromUsers || []).filter(Boolean),
+      pulseMutedUsers: (me?.pulseMutedUsers || []).filter(Boolean),
+    });
+  } catch (error) {
+    console.error("getPreferenceLists error:", error);
+    return res.status(500).json({ success: false, message: "Unable to load preference lists." });
+  }
+};

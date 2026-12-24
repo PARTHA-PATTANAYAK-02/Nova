@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
@@ -30,6 +30,10 @@ import {
 } from "@/components/ui/popover";
 import RichText from "@/components/common/RichText";
 import LinkPreviewCard from "@/components/common/LinkPreviewCard";
+import MentionAutocomplete, {
+  useMentionAutocomplete,
+} from "@/components/common/MentionAutocomplete";
+import SharePulseDialog from "@/components/pulse/SharePulseDialog";
 import { extractFirstUrl } from "@/lib/linkPreview";
 import { apiUrl } from "@/lib/api";
 import { fmtCount, getDisplayName, getErrorMessage } from "@/lib/utils";
@@ -170,6 +174,16 @@ const PulseCard = ({
   const [replyText, setReplyText] = useState("");
   const [replyTarget, setReplyTarget] = useState(null); // top-level reply being replied to
   const [replySending, setReplySending] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const replyInputRef = useRef(null);
+
+  const replyMention = useMentionAutocomplete({
+    value: replyText,
+    onChange: (next) => setReplyText(next.slice(0, 1000)),
+    inputRef: replyInputRef,
+    allowHashtags: true,
+    disabled: replySending,
+  });
 
   const liked = (pulse.likes || []).some((id) => String(id?._id || id) === myId);
   const reposted = (pulse.reposts || []).some((id) => String(id?._id || id) === myId);
@@ -444,24 +458,14 @@ const PulseCard = ({
     }
   };
 
-  const handleShare = async () => {
-    const shareUrl = `${window.location.origin}/pulse/${pulse._id}`;
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: pulse.title || "Nova Pulse", url: shareUrl });
-      } else {
-        await navigator.clipboard.writeText(shareUrl);
-        toast.success("Pulse link copied!");
-      }
-    } catch {
-      // ignore cancel
-    }
+  const handleShare = () => {
+    setShareOpen(true);
   };
 
   const topicLabel = PULSE_TOPIC_LABELS[pulse.topic] || "General";
 
   return (
-    <article className="rounded-2xl bg-[var(--surface)]/75 backdrop-blur-xl border border-[var(--border)]/60 p-4 overflow-hidden transition-colors duration-200 hover:border-[var(--primary)]/25">
+    <article className={`rounded-2xl bg-[var(--surface)]/75 backdrop-blur-xl border border-[var(--border)]/60 p-4 transition-colors duration-200 hover:border-[var(--primary)]/25 ${repliesOpen ? "overflow-visible relative z-20" : "overflow-hidden"}`}>
       {/* Header */}
       <div className="flex items-start gap-3">
         <Avatar
@@ -885,8 +889,9 @@ const PulseCard = ({
                     </button>
                   </div>
                 )}
-                <div className="flex items-center gap-2">
+                <div className="relative flex items-center gap-2">
                   <input
+                    ref={replyInputRef}
                     type="text"
                     value={replyText}
                     maxLength={1000}
@@ -894,10 +899,12 @@ const PulseCard = ({
                     placeholder={
                       replyTarget
                         ? `Reply to @${replyTarget.author?.username || "user"}…`
-                        : "Write a reply…"
+                        : "Write a reply… (@mention, #tag)"
                     }
                     className="flex-1 h-9 px-3.5 rounded-full bg-[var(--surface-2)]/80 border border-[var(--border)]/70 text-[13px] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none focus:border-[var(--primary)]/60 focus-visible:!shadow-none"
+                    {...replyMention.bindHandlers}
                   />
+                  <MentionAutocomplete state={replyMention} placement="top" />
                   <button
                     type="submit"
                     disabled={!replyText.trim() || replySending}
@@ -916,6 +923,12 @@ const PulseCard = ({
           )}
         </div>
       </div>
+
+      <SharePulseDialog
+        open={shareOpen}
+        onOpenChange={setShareOpen}
+        pulse={pulse}
+      />
     </article>
   );
 };

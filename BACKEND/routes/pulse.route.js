@@ -8,6 +8,7 @@ import {
   editPulse,
   getPulseById,
   getPulseFeed,
+  getSavedPulses,
   getTrendingPulseTags,
   getUserPulses,
   reportPulse,
@@ -24,6 +25,7 @@ const router = express.Router();
 router.get("/", isAuthenticated, getPulseFeed);
 router.post("/", isAuthenticated, createPulse);
 router.get("/trending-tags", isAuthenticated, getTrendingPulseTags);
+router.get("/saved", isAuthenticated, getSavedPulses);
 router.post("/mute/:userId", isAuthenticated, toggleMutePulseAuthor);
 router.get("/user/:id", isAuthenticated, getUserPulses);
 router.get("/:id", isAuthenticated, getPulseById);

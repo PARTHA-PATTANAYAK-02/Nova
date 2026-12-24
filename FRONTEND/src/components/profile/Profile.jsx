@@ -362,25 +362,36 @@ const Profile = () => {
     setProfileStoryOpen(false);
     setUserPulses([]);
     setPulsesLoadedFor(null);
+    setPulseSubTab("pulses");
+    setPulseStats(null);
+    setUserPulseReplies([]);
+    setLikedPulses([]);
     dispatch(setSelectedPost(null));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
 
   const isLoggedInUserProfile = user?._id === userProfile?._id;
 
-  // Lazily load user's Pulses when switching to the Profile "Pulse" tab
+  const [pulseSubTab, setPulseSubTab] = useState("pulses");
+  const [pulseStats, setPulseStats] = useState(null);
+  const [userPulseReplies, setUserPulseReplies] = useState([]);
+  const [likedPulses, setLikedPulses] = useState([]);
+  const [pulseTabLoading, setPulseTabLoading] = useState(false);
+
+  // Lazily load user's Pulses + engagement stats when switching to the Profile "Pulse" tab
   useEffect(() => {
     if (activeTab !== "pulse" || !userProfile?._id) return;
     if (pulsesLoadedFor === userProfile._id) return;
     let cancelled = false;
     setPulsesLoading(true);
     axios
-      .get(apiUrl(`/api/v1/pulse/user/${userProfile._id}`), {
+      .get(apiUrl(`/api/v1/pulse/user/${userProfile._id}?tab=pulses`), {
         withCredentials: true,
       })
       .then((res) => {
         if (!cancelled && res.data?.success) {
           setUserPulses(res.data.pulses || []);
+          setPulseStats(res.data.stats || null);
           setPulsesLoadedFor(userProfile._id);
         }
       })
@@ -394,6 +405,67 @@ const Profile = () => {
       cancelled = true;
     };
   }, [activeTab, userProfile?._id, pulsesLoadedFor]);
+
+  // Load Replies or private Likes sub-tab on demand
+  useEffect(() => {
+    if (activeTab !== "pulse" || !userProfile?._id) return undefined;
+    if (pulseSubTab === "pulses") return undefined;
+    if (pulseSubTab === "likes" && !isLoggedInUserProfile) return undefined;
+
+    let cancelled = false;
+    setPulseTabLoading(true);
+    axios
+      .get(apiUrl(`/api/v1/pulse/user/${userProfile._id}?tab=${pulseSubTab}`), {
+        withCredentials: true,
+      })
+      .then((res) => {
+        if (cancelled || !res.data?.success) return;
+        if (res.data.stats) setPulseStats(res.data.stats);
+        if (pulseSubTab === "replies") setUserPulseReplies(res.data.replies || []);
+        if (pulseSubTab === "likes") setLikedPulses(res.data.pulses || []);
+      })
+      .catch(() => {
+        if (!cancelled && pulseSubTab === "replies") setUserPulseReplies([]);
+        if (!cancelled && pulseSubTab === "likes") setLikedPulses([]);
+      })
+      .finally(() => {
+        if (!cancelled) setPulseTabLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, pulseSubTab, userProfile?._id, isLoggedInUserProfile]);
+
+  const [savedSubTab, setSavedSubTab] = useState("posts");
+  const [savedPulses, setSavedPulses] = useState([]);
+  const [savedPulsesLoading, setSavedPulsesLoading] = useState(false);
+  const [savedPulsesLoaded, setSavedPulsesLoaded] = useState(false);
+
+  useEffect(() => {
+    if (activeTab !== "saved" || savedSubTab !== "pulses" || !isLoggedInUserProfile || savedPulsesLoaded) {
+      return undefined;
+    }
+    let cancelled = false;
+    setSavedPulsesLoading(true);
+    axios
+      .get(apiUrl("/api/v1/pulse/saved"), { withCredentials: true })
+      .then((res) => {
+        if (!cancelled && res.data?.success) {
+          setSavedPulses(res.data.pulses || []);
+          setSavedPulsesLoaded(true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setSavedPulses([]);
+      })
+      .finally(() => {
+        if (!cancelled) setSavedPulsesLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, savedSubTab, isLoggedInUserProfile, savedPulsesLoaded]);
 
   useEffect(() => {
     let active = true;
@@ -1240,48 +1312,193 @@ const Profile = () => {
           {/* ══════════════ GRID, PULSE, OR SAVED COLLECTIONS ══════════════ */}
           {activeTab === "pulse" ? (
             <div className="max-w-xl mx-auto px-2 sm:px-0 py-4 space-y-3">
-              {pulsesLoading ? (
+              {/* Compact Pulse Engagement Stats Bar */}
+              {pulseStats && (
+                <div className="grid grid-cols-4 gap-2 p-2.5 rounded-2xl bg-[var(--surface)]/70 border border-[var(--border)]/60">
+                  {[
+                    { label: "Pulses", value: pulseStats.totalPulses, icon: Zap },
+                    { label: "Likes", value: pulseStats.totalLikes, icon: Heart },
+                    { label: "Replies", value: pulseStats.totalReplies, icon: MessageCircle },
+                    { label: "Reposts", value: pulseStats.totalReposts, icon: Repeat2 },
+                  ].map((stat) => {
+                    const StatIcon = stat.icon;
+                    return (
+                      <div
+                        key={stat.label}
+                        className="flex flex-col items-center justify-center py-1 rounded-xl bg-[var(--surface-2)]/50"
+                      >
+                        <div className="flex items-center gap-1 text-[var(--foreground)]">
+                          <StatIcon className="size-3 text-[var(--primary)]" />
+                          <span className="text-sm font-bold tabular-nums">
+                            {stat.value}
+                          </span>
+                        </div>
+                        <span className="text-[10px] font-medium text-[var(--muted-foreground)]">
+                          {stat.label}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Sub-tabs: Pulses | Replies | Likes (private) */}
+              <div className="flex items-center justify-center">
+                <div className="inline-flex items-center gap-1 p-1 rounded-full bg-[var(--surface)]/80 border border-[var(--border)]/70">
+                  {[
+                    { id: "pulses", label: "Pulses" },
+                    { id: "replies", label: "Replies" },
+                    ...(isLoggedInUserProfile
+                      ? [{ id: "likes", label: "Likes", privateIcon: true }]
+                      : []),
+                  ].map((sub) => (
+                    <button
+                      key={sub.id}
+                      type="button"
+                      onClick={() => setPulseSubTab(sub.id)}
+                      className={`inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                        pulseSubTab === sub.id
+                          ? "bg-[var(--primary)] text-white shadow-sm"
+                          : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+                      }`}
+                    >
+                      {sub.privateIcon && <Lock className="size-3" />}
+                      <span>{sub.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {pulseSubTab === "pulses" ? (
+                pulsesLoading ? (
+                  <div className="flex items-center justify-center py-12 gap-2 text-xs text-[var(--muted-foreground)]">
+                    <Loader2 className="size-4 animate-spin text-[var(--primary)]" />
+                    <span>Loading Pulses…</span>
+                  </div>
+                ) : userPulses.length === 0 ? (
+                  <div className="rounded-2xl bg-[var(--surface)]/65 border border-[var(--border)]/60 p-10 text-center space-y-2">
+                    <div className="mx-auto size-11 rounded-2xl bg-[var(--surface-2)] flex items-center justify-center text-[var(--primary)]">
+                      <Zap className="size-5" />
+                    </div>
+                    <p className="text-sm font-semibold text-[var(--foreground)]">
+                      No Pulses yet
+                    </p>
+                    <p className="text-xs text-[var(--muted-foreground)]">
+                      {isLoggedInUserProfile
+                        ? "Share a quick thought, discussion, or poll on Nova Pulse."
+                        : "This creator hasn't shared any Pulses yet."}
+                    </p>
+                    {isLoggedInUserProfile && (
+                      <button
+                        type="button"
+                        onClick={() => navigate("/pulse")}
+                        className="mt-2 px-4 py-1.5 rounded-full bg-grad-btn text-white text-xs font-semibold cursor-pointer"
+                      >
+                        Open Nova Pulse
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  userPulses.map((p) => (
+                    <PulseCard
+                      key={p._id}
+                      pulse={p}
+                      onUpdated={(updated) =>
+                        setUserPulses((prev) =>
+                          prev.map((x) => (x._id === updated._id ? updated : x))
+                        )
+                      }
+                      onDeleted={(deletedId) =>
+                        setUserPulses((prev) =>
+                          prev.filter((x) => x._id !== deletedId)
+                        )
+                      }
+                      onTopicClick={() => navigate("/pulse")}
+                    />
+                  ))
+                )
+              ) : pulseSubTab === "replies" ? (
+                pulseTabLoading ? (
+                  <div className="flex items-center justify-center py-12 gap-2 text-xs text-[var(--muted-foreground)]">
+                    <Loader2 className="size-4 animate-spin text-[var(--primary)]" />
+                    <span>Loading replies…</span>
+                  </div>
+                ) : userPulseReplies.length === 0 ? (
+                  <div className="rounded-2xl bg-[var(--surface)]/65 border border-[var(--border)]/60 p-10 text-center space-y-2">
+                    <p className="text-sm font-semibold text-[var(--foreground)]">
+                      No replies yet
+                    </p>
+                    <p className="text-xs text-[var(--muted-foreground)]">
+                      Replies to Pulses will appear here.
+                    </p>
+                  </div>
+                ) : (
+                  userPulseReplies.map((r) => (
+                    <button
+                      key={r._id}
+                      type="button"
+                      onClick={() => navigate(`/pulse/${r.pulse?._id}`)}
+                      className="w-full text-left rounded-2xl bg-[var(--surface)]/75 hover:bg-[var(--surface-2)]/65 border border-[var(--border)]/60 p-3.5 space-y-2 transition-colors cursor-pointer"
+                    >
+                      <p className="text-[11px] text-[var(--muted-foreground)] truncate">
+                        Replying to{" "}
+                        <span className="font-semibold text-[var(--foreground)]/85">
+                          @{r.pulse?.author?.username || "user"}
+                        </span>
+                        {r.pulse?.title || r.pulse?.content || r.pulse?.poll?.question
+                          ? ` · "${(r.pulse.title || r.pulse.content || r.pulse.poll.question).slice(0, 55)}"`
+                          : ""}
+                      </p>
+                      <p className="text-[13.5px] text-[var(--foreground)] leading-relaxed whitespace-pre-wrap break-words">
+                        {r.content}
+                      </p>
+                      <div className="flex items-center gap-3 text-[11px] text-[var(--muted-foreground)]">
+                        <span className="inline-flex items-center gap-1">
+                          <Heart className="size-3" />
+                          {r.likes?.length || 0}
+                        </span>
+                        <span>Open thread →</span>
+                      </div>
+                    </button>
+                  ))
+                )
+              ) : pulseTabLoading ? (
                 <div className="flex items-center justify-center py-12 gap-2 text-xs text-[var(--muted-foreground)]">
                   <Loader2 className="size-4 animate-spin text-[var(--primary)]" />
-                  <span>Loading Pulses…</span>
+                  <span>Loading liked Pulses…</span>
                 </div>
-              ) : userPulses.length === 0 ? (
+              ) : likedPulses.length === 0 ? (
                 <div className="rounded-2xl bg-[var(--surface)]/65 border border-[var(--border)]/60 p-10 text-center space-y-2">
-                  <div className="mx-auto size-11 rounded-2xl bg-[var(--surface-2)] flex items-center justify-center text-[var(--primary)]">
-                    <Zap className="size-5" />
+                  <div className="mx-auto size-11 rounded-2xl bg-[var(--surface-2)] flex items-center justify-center text-rose-400">
+                    <Heart className="size-5" />
                   </div>
                   <p className="text-sm font-semibold text-[var(--foreground)]">
-                    No Pulses yet
+                    No liked Pulses yet
                   </p>
                   <p className="text-xs text-[var(--muted-foreground)]">
-                    {isLoggedInUserProfile
-                      ? "Share a quick thought, discussion, or poll on Nova Pulse."
-                      : "This creator hasn't shared any Pulses yet."}
+                    Only you can see the Pulses you've liked.
                   </p>
-                  {isLoggedInUserProfile && (
-                    <button
-                      type="button"
-                      onClick={() => navigate("/pulse")}
-                      className="mt-2 px-4 py-1.5 rounded-full bg-grad-btn text-white text-xs font-semibold cursor-pointer"
-                    >
-                      Open Nova Pulse
-                    </button>
-                  )}
                 </div>
               ) : (
-                userPulses.map((p) => (
+                likedPulses.map((p) => (
                   <PulseCard
                     key={p._id}
                     pulse={p}
-                    onUpdated={(updated) =>
-                      setUserPulses((prev) =>
-                        prev.map((x) => (x._id === updated._id ? updated : x))
-                      )
-                    }
+                    onUpdated={(updated) => {
+                      const myUid = user?._id?.toString();
+                      const stillLiked = (updated.likes || []).some(
+                        (id) => String(id?._id || id) === myUid
+                      );
+                      if (!stillLiked) {
+                        setLikedPulses((prev) => prev.filter((x) => x._id !== updated._id));
+                      } else {
+                        setLikedPulses((prev) =>
+                          prev.map((x) => (x._id === updated._id ? updated : x))
+                        );
+                      }
+                    }}
                     onDeleted={(deletedId) =>
-                      setUserPulses((prev) =>
-                        prev.filter((x) => x._id !== deletedId)
-                      )
+                      setLikedPulses((prev) => prev.filter((x) => x._id !== deletedId))
                     }
                     onTopicClick={() => navigate("/pulse")}
                   />
@@ -1289,11 +1506,101 @@ const Profile = () => {
               )}
             </div>
           ) : activeTab === "saved" ? (
-            <SavedCollectionsSection
-              allBookmarks={userProfile?.bookmarks || []}
-              isLoggedInUser={isLoggedInUserProfile}
-              onOpenPost={handlePostClick}
-            />
+            <div className="space-y-4">
+              {isLoggedInUserProfile && (
+                <div className="flex items-center justify-center pt-3">
+                  <div className="inline-flex items-center gap-1 p-1 rounded-full bg-[var(--surface)]/80 border border-[var(--border)]/70">
+                    <button
+                      type="button"
+                      onClick={() => setSavedSubTab("posts")}
+                      className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                        savedSubTab === "posts"
+                          ? "bg-[var(--primary)] text-white shadow-sm"
+                          : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+                      }`}
+                    >
+                      Posts
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSavedSubTab("pulses")}
+                      className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                        savedSubTab === "pulses"
+                          ? "bg-[var(--primary)] text-white shadow-sm"
+                          : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+                      }`}
+                    >
+                      <Zap className="size-3.5" />
+                      <span>Pulses</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {savedSubTab === "pulses" && isLoggedInUserProfile ? (
+                <div className="max-w-xl mx-auto px-2 sm:px-0 pb-6 space-y-3">
+                  {savedPulsesLoading ? (
+                    <div className="flex items-center justify-center py-12 gap-2 text-xs text-[var(--muted-foreground)]">
+                      <Loader2 className="size-4 animate-spin text-[var(--primary)]" />
+                      <span>Loading saved Pulses…</span>
+                    </div>
+                  ) : savedPulses.length === 0 ? (
+                    <div className="rounded-2xl bg-[var(--surface)]/65 border border-[var(--border)]/60 p-10 text-center space-y-2">
+                      <div className="mx-auto size-11 rounded-2xl bg-[var(--surface-2)] flex items-center justify-center text-[var(--primary)]">
+                        <Bookmark className="size-5" />
+                      </div>
+                      <p className="text-sm font-semibold text-[var(--foreground)]">
+                        No saved Pulses yet
+                      </p>
+                      <p className="text-xs text-[var(--muted-foreground)]">
+                        Tap the bookmark icon on any Pulse to save it here.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => navigate("/pulse")}
+                        className="mt-2 px-4 py-1.5 rounded-full bg-grad-btn text-white text-xs font-semibold cursor-pointer"
+                      >
+                        Browse Nova Pulse
+                      </button>
+                    </div>
+                  ) : (
+                    savedPulses.map((p) => (
+                      <PulseCard
+                        key={p._id}
+                        pulse={p}
+                        onUpdated={(updated) => {
+                          const myUid = user?._id?.toString();
+                          const stillSaved = (updated.bookmarks || []).some(
+                            (id) => String(id?._id || id) === myUid
+                          );
+                          if (!stillSaved) {
+                            setSavedPulses((prev) =>
+                              prev.filter((x) => x._id !== updated._id)
+                            );
+                          } else {
+                            setSavedPulses((prev) =>
+                              prev.map((x) => (x._id === updated._id ? updated : x))
+                            );
+                          }
+                        }}
+                        onDeleted={(deletedId) =>
+                          setSavedPulses((prev) =>
+                            prev.filter((x) => x._id !== deletedId)
+                          )
+                        }
+                        onTopicClick={() => navigate("/pulse")}
+                      />
+                    ))
+                  )}
+                </div>
+              ) : (
+                <SavedCollectionsSection
+                  allBookmarks={userProfile?.bookmarks || []}
+                  isLoggedInUser={isLoggedInUserProfile}
+                  onOpenPost={handlePostClick}
+                />
+              )}
+            </div>
           ) : displayedPost?.length > 0 ? (
             <div className="nova-profile__grid">
               {displayedPost.map((post, index) => {

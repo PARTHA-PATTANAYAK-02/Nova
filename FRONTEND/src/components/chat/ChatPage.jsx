@@ -1491,6 +1491,11 @@ const ChatPage = () => {
     });
   }, [contacts, followingUsers, forwardSearchQuery, user?._id]);
 
+  const unreadChatsCount = useMemo(
+    () => contacts.filter((u) => (u.unreadCount || 0) > 0).length,
+    [contacts]
+  );
+
   const filteredUsers = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
 
@@ -1692,19 +1697,30 @@ const ChatPage = () => {
                 { id: "all", label: "All" },
                 { id: "direct", label: "Direct" },
                 { id: "groups", label: "Groups" },
-                { id: "unread", label: "Unread" },
+                { id: "unread", label: "Unread", count: unreadChatsCount },
               ].map((tab) => (
                 <button
                   key={tab.id}
                   type="button"
                   onClick={() => setChatFilter(tab.id)}
-                  className={`px-3 py-1 rounded-full text-[11.5px] font-medium transition-all shrink-0 cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11.5px] font-medium transition-all shrink-0 cursor-pointer ${
                     chatFilter === tab.id
                       ? "bg-[var(--primary)] text-white shadow-xs font-semibold"
                       : "bg-[var(--surface-2)]/60 text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-2)]"
                   }`}
                 >
-                  {tab.label}
+                  <span>{tab.label}</span>
+                  {tab.count > 0 && (
+                    <span
+                      className={`min-w-[16px] h-4 px-1 rounded-full text-[10px] font-bold inline-flex items-center justify-center tabular-nums ${
+                        chatFilter === tab.id
+                          ? "bg-white/25 text-white"
+                          : "bg-[var(--primary)] text-white"
+                      }`}
+                    >
+                      {tab.count > 99 ? "99+" : tab.count}
+                    </span>
+                  )}
                 </button>
               ))}
             </div>

@@ -579,6 +579,12 @@ const SettingsPage = () => {
   });
   const [pushBusy, setPushBusy] = useState(false);
   const [testPushBusy, setTestPushBusy] = useState(false);
+  const [prefLists, setPrefLists] = useState({
+    loading: false,
+    notifyFromUsers: [],
+    pulseMutedUsers: [],
+  });
+  const [prefListBusyId, setPrefListBusyId] = useState("");
   const [pwaInstalled, setPwaInstalled] = useState(() => isStandaloneApp());
   const [pwaInstallReady, setPwaInstallReady] = useState(() => canPromptInstall());
 
@@ -601,10 +607,73 @@ const SettingsPage = () => {
       .catch(() => {
         if (active) setPushState((prev) => ({ ...prev, loading: false }));
       });
+
+    setPrefLists((prev) => ({ ...prev, loading: true }));
+    axios
+      .get(apiUrl("/api/v1/user/preferences/lists"), { withCredentials: true })
+      .then((res) => {
+        if (active && res.data?.success) {
+          setPrefLists({
+            loading: false,
+            notifyFromUsers: res.data.notifyFromUsers || [],
+            pulseMutedUsers: res.data.pulseMutedUsers || [],
+          });
+        }
+      })
+      .catch(() => {
+        if (active) setPrefLists((prev) => ({ ...prev, loading: false }));
+      });
+
     return () => {
       active = false;
     };
   }, [activeTab]);
+
+  const handleTurnOffCreatorBell = async (targetUser) => {
+    if (!targetUser?._id || prefListBusyId) return;
+    setPrefListBusyId(`bell-${targetUser._id}`);
+    try {
+      const res = await axios.post(
+        apiUrl(`/api/v1/user/notify/${targetUser._id}`),
+        {},
+        { withCredentials: true },
+      );
+      if (res.data?.success) {
+        setPrefLists((prev) => ({
+          ...prev,
+          notifyFromUsers: prev.notifyFromUsers.filter((u) => u._id !== targetUser._id),
+        }));
+        toast.success(`Alerts turned off for @${targetUser.username || "user"}`);
+      }
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Unable to turn off alerts."));
+    } finally {
+      setPrefListBusyId("");
+    }
+  };
+
+  const handleUnmutePulseUser = async (targetUser) => {
+    if (!targetUser?._id || prefListBusyId) return;
+    setPrefListBusyId(`mute-${targetUser._id}`);
+    try {
+      const res = await axios.post(
+        apiUrl(`/api/v1/pulse/mute/${targetUser._id}`),
+        {},
+        { withCredentials: true },
+      );
+      if (res.data?.success) {
+        setPrefLists((prev) => ({
+          ...prev,
+          pulseMutedUsers: prev.pulseMutedUsers.filter((u) => u._id !== targetUser._id),
+        }));
+        toast.success(`Unmuted @${targetUser.username || "user"} in Pulse`);
+      }
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Unable to unmute user."));
+    } finally {
+      setPrefListBusyId("");
+    }
+  };
 
   const handleTogglePush = async () => {
     if (pushBusy) return;
@@ -2415,6 +2484,149 @@ const SettingsPage = () => {
                     </button>
                   </div>
                 ))}
+              </div>
+
+              {/* ── Creator Bell & Pulse Muted Manager ── */}
+              <div className="space-y-4 pt-2">
+                {/* Creator Bell Subscriptions */}
+                <div className="p-4 rounded-2xl bg-[var(--surface-2)]/50 border border-[var(--border)] space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <BellRing className="size-4 text-primary" />
+                      <h3 className="text-sm font-bold text-[var(--foreground)]">
+                        Creator Bell Alerts
+                      </h3>
+                    </div>
+                    <span className="text-[11px] font-semibold text-[var(--muted-foreground)]">
+                      {prefLists.notifyFromUsers.length} active
+                    </span>
+                  </div>
+                  <p className="text-xs text-[var(--muted-foreground)]">
+                    People you get notified about whenever they share a new post or Pulse.
+                  </p>
+                  {prefLists.loading ? (
+                    <div className="flex items-center gap-2 py-2 text-xs text-[var(--muted-foreground)]">
+                      <Loader2 className="size-3.5 animate-spin text-primary" />
+                      <span>Loading list…</span>
+                    </div>
+                  ) : prefLists.notifyFromUsers.length === 0 ? (
+                    <p className="text-xs text-[var(--muted-foreground)]/80 py-1">
+                      No Creator Bell alerts enabled yet. Tap the bell on any followed profile.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {prefLists.notifyFromUsers.map((u) => (
+                        <div
+                          key={u._id}
+                          className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-[var(--surface)]/70 border border-[var(--border)]/60"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/profile/${u.username || u._id}`)}
+                            className="flex items-center gap-2.5 min-w-0 cursor-pointer text-left"
+                          >
+                            <Avatar className="size-8 ring-1 ring-[var(--border)]">
+                              <AvatarImage src={u.profilePicture} />
+                              <AvatarFallback className="text-[11px] font-bold">
+                                {getDisplayName(u, "U").charAt(0).toUpperCase()}
+                              </AvatarFallback>
+                            </Avatar>
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold text-[var(--foreground)] truncate">
+                                {getDisplayName(u, "User")}
+                              </p>
+                              <p className="text-[11px] text-[var(--muted-foreground)] truncate">
+                                @{u.username}
+                              </p>
+                            </div>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={prefListBusyId === `bell-${u._id}`}
+                            onClick={() => handleTurnOffCreatorBell(u)}
+                            className="px-3 py-1.5 rounded-lg bg-[var(--surface-2)] hover:bg-rose-500/15 hover:text-rose-400 border border-[var(--border)] text-[11px] font-semibold text-[var(--foreground)] cursor-pointer transition-colors disabled:opacity-50 shrink-0"
+                          >
+                            {prefListBusyId === `bell-${u._id}` ? (
+                              <Loader2 className="size-3 animate-spin" />
+                            ) : (
+                              "Turn off"
+                            )}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Muted in Pulse */}
+                <div className="p-4 rounded-2xl bg-[var(--surface-2)]/50 border border-[var(--border)] space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <VolumeX className="size-4 text-[var(--muted-foreground)]" />
+                      <h3 className="text-sm font-bold text-[var(--foreground)]">
+                        Muted in Pulse
+                      </h3>
+                    </div>
+                    <span className="text-[11px] font-semibold text-[var(--muted-foreground)]">
+                      {prefLists.pulseMutedUsers.length} muted
+                    </span>
+                  </div>
+                  <p className="text-xs text-[var(--muted-foreground)]">
+                    Authors hidden from your Nova Pulse feed (still visible on normal Feed).
+                  </p>
+                  {prefLists.loading ? (
+                    <div className="flex items-center gap-2 py-2 text-xs text-[var(--muted-foreground)]">
+                      <Loader2 className="size-3.5 animate-spin text-primary" />
+                      <span>Loading list…</span>
+                    </div>
+                  ) : prefLists.pulseMutedUsers.length === 0 ? (
+                    <p className="text-xs text-[var(--muted-foreground)]/80 py-1">
+                      You haven't muted anyone in Pulse.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {prefLists.pulseMutedUsers.map((u) => (
+                        <div
+                          key={u._id}
+                          className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-[var(--surface)]/70 border border-[var(--border)]/60"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/profile/${u.username || u._id}`)}
+                            className="flex items-center gap-2.5 min-w-0 cursor-pointer text-left"
+                          >
+                            <Avatar className="size-8 ring-1 ring-[var(--border)]">
+                              <AvatarImage src={u.profilePicture} />
+                              <AvatarFallback className="text-[11px] font-bold">
+                                {getDisplayName(u, "U").charAt(0).toUpperCase()}
+                              </AvatarFallback>
+                            </Avatar>
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold text-[var(--foreground)] truncate">
+                                {getDisplayName(u, "User")}
+                              </p>
+                              <p className="text-[11px] text-[var(--muted-foreground)] truncate">
+                                @{u.username}
+                              </p>
+                            </div>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={prefListBusyId === `mute-${u._id}`}
+                            onClick={() => handleUnmutePulseUser(u)}
+                            className="px-3 py-1.5 rounded-lg bg-primary/15 hover:bg-primary/25 border border-primary/30 text-[11px] font-semibold text-primary cursor-pointer transition-colors disabled:opacity-50 shrink-0"
+                          >
+                            {prefListBusyId === `mute-${u._id}` ? (
+                              <Loader2 className="size-3 animate-spin" />
+                            ) : (
+                              "Unmute"
+                            )}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           )}
