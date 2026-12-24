@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
 import {
@@ -37,6 +37,7 @@ const PulsePage = () => {
   const [error, setError] = useState("");
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
+  const fetchSeqRef = useRef(0);
 
   // Single thread detail mode (/pulse/:id)
   const [detailPulse, setDetailPulse] = useState(null);
@@ -44,6 +45,7 @@ const PulsePage = () => {
   const loadFeed = useCallback(
     async (nextPage = 1) => {
       if (detailId) return;
+      const seq = ++fetchSeqRef.current;
       if (nextPage === 1) setLoading(true);
       else setLoadingMore(true);
       setError("");
@@ -60,6 +62,7 @@ const PulsePage = () => {
         const res = await axios.get(apiUrl(`/api/v1/pulse?${params.toString()}`), {
           withCredentials: true,
         });
+        if (seq !== fetchSeqRef.current) return; // Ignore stale response from previous tab/topic
         if (res.data?.success) {
           const incoming = res.data.pulses || [];
           setPulses((prev) =>
@@ -74,12 +77,15 @@ const PulsePage = () => {
           setHasMore(Boolean(res.data.hasMore));
         }
       } catch (err) {
+        if (seq !== fetchSeqRef.current) return;
         setError(
           err?.response?.data?.message || "Unable to load Nova Pulse right now."
         );
       } finally {
-        setLoading(false);
-        setLoadingMore(false);
+        if (seq === fetchSeqRef.current) {
+          setLoading(false);
+          setLoadingMore(false);
+        }
       }
     },
     [detailId, tab, topic, searchQuery]
@@ -110,8 +116,28 @@ const PulsePage = () => {
     return () => window.clearTimeout(t);
   }, [searchInput]);
 
+  // Scroll gently back to top when switching feed tab or topic while scrolled down
+  const handleSelectTab = (nextTab) => {
+    setTab(nextTab);
+    if (window.scrollY > 280) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
+  const handleSelectTopic = (nextTopic) => {
+    setTopic(nextTopic);
+    if (window.scrollY > 280) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
   const handleCreated = (newPulse) => {
-    setPulses((prev) => [newPulse, ...prev]);
+    if (topic === "all" || topic === newPulse.topic) {
+      setPulses((prev) => [newPulse, ...prev]);
+    } else {
+      // Switch to the topic of the newly posted Pulse so user sees it right away
+      handleSelectTopic(newPulse.topic);
+    }
   };
 
   const handleUpdated = (updated) => {
@@ -242,7 +268,7 @@ const PulsePage = () => {
                 <button
                   key={t.id}
                   type="button"
-                  onClick={() => setTab(t.id)}
+                  onClick={() => handleSelectTab(t.id)}
                   className={`relative pb-2.5 pt-1 inline-flex items-center gap-1.5 text-[13.5px] font-semibold transition-colors cursor-pointer outline-none focus-visible:!shadow-none ${
                     active
                       ? "text-[var(--foreground)]"
@@ -272,7 +298,7 @@ const PulsePage = () => {
                 <button
                   key={t.id}
                   type="button"
-                  onClick={() => setTopic(t.id)}
+                  onClick={() => handleSelectTopic(t.id)}
                   className={`px-3 py-1.5 rounded-full text-[11.5px] font-semibold whitespace-nowrap border transition-all cursor-pointer shrink-0 ${
                     active
                       ? "bg-[var(--primary)]/15 border-[var(--primary)]/50 text-[var(--primary)]"

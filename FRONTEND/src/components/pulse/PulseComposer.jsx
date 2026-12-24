@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import axios from "axios";
 import { toast } from "sonner";
@@ -49,6 +49,13 @@ const PulseComposer = ({ onCreated, defaultTopic = "general" }) => {
   const [topic, setTopic] = useState(
     defaultTopic && defaultTopic !== "all" ? defaultTopic : "general"
   );
+
+  // Sync composer topic when user switches active topic filter on PulsePage
+  useEffect(() => {
+    if (defaultTopic && defaultTopic !== "all") {
+      setTopic(defaultTopic);
+    }
+  }, [defaultTopic]);
   const [topicOpen, setTopicOpen] = useState(false);
   const [replyPrivacy, setReplyPrivacy] = useState("everyone");
   const [pollQuestion, setPollQuestion] = useState("");
@@ -141,20 +148,43 @@ const PulseComposer = ({ onCreated, defaultTopic = "general" }) => {
   return (
     <form
       onSubmit={handleSubmit}
-      className="rounded-2xl bg-[var(--surface)]/82 backdrop-blur-xl border border-[var(--border)]/70 p-2.5 sm:p-3.5 space-y-2 sm:space-y-2.5 shadow-[0_10px_28px_-18px_rgba(0,0,0,0.35)] transition-colors focus-within:border-[var(--primary)]/40 focus-within:shadow-[0_12px_32px_-18px_var(--glow)]"
+      className="rounded-2xl bg-[var(--surface)]/85 backdrop-blur-xl border border-[var(--border)]/70 p-3 sm:p-3.5 space-y-3 sm:space-y-2.5 shadow-[0_10px_28px_-18px_rgba(0,0,0,0.35)] transition-colors focus-within:border-[var(--primary)]/40 focus-within:shadow-[0_12px_32px_-18px_var(--glow)]"
     >
-      {/* Row 1: Avatar + Input (+ Mode pills) */}
+      {/* Mobile full-width balanced segmented control (zero dead space on right!) */}
+      <div className="sm:hidden grid grid-cols-3 gap-0.5 p-1 rounded-xl bg-[var(--surface-2)]/85 border border-[var(--border)]/55">
+        {PULSE_MODES.map((m) => {
+          const Icon = MODE_ICONS[m.id];
+          const active = mode === m.id;
+          return (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => setMode(m.id)}
+              className={`inline-flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-[11.5px] font-semibold transition-all cursor-pointer outline-none focus-visible:!shadow-none ${
+                active
+                  ? "bg-grad-btn text-white shadow-sm"
+                  : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+              }`}
+            >
+              <Icon className="size-3.5 shrink-0" strokeWidth={2.2} />
+              <span>{m.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Row 1: Avatar + Input (+ Mode pills on desktop) */}
       <div className="flex items-start gap-2.5 sm:gap-3">
-        <Avatar className="size-8 sm:size-9 shrink-0 mt-0.5 ring-1 ring-[var(--border)]">
+        <Avatar className="size-9 shrink-0 mt-0.5 ring-1 ring-[var(--border)]">
           <AvatarImage src={user?.profilePicture} />
-          <AvatarFallback className="text-[11px] sm:text-xs font-semibold">
+          <AvatarFallback className="text-xs font-semibold">
             {getDisplayName(user, "U").charAt(0).toUpperCase()}
           </AvatarFallback>
         </Avatar>
 
-        <div className="flex-1 min-w-0 space-y-1.5 sm:space-y-2">
-          {/* Mode pills */}
-          <div className="flex items-center justify-between gap-2">
+        <div className="flex-1 min-w-0 space-y-2">
+          {/* Desktop mode pills (untouched) */}
+          <div className="hidden sm:flex items-center justify-between gap-2">
             <div className="inline-flex items-center gap-0.5 p-0.5 rounded-full bg-[var(--surface-2)]/85 border border-[var(--border)]/60">
               {PULSE_MODES.map((m) => {
                 const Icon = MODE_ICONS[m.id];
@@ -164,7 +194,7 @@ const PulseComposer = ({ onCreated, defaultTopic = "general" }) => {
                     key={m.id}
                     type="button"
                     onClick={() => setMode(m.id)}
-                    className={`inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 rounded-full text-[10.5px] sm:text-[11px] font-semibold transition-all cursor-pointer outline-none focus-visible:!shadow-none ${
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer outline-none focus-visible:!shadow-none ${
                       active
                         ? "bg-grad-btn text-white shadow-sm"
                         : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
@@ -218,7 +248,7 @@ const PulseComposer = ({ onCreated, defaultTopic = "general" }) => {
                   ? "What's on your mind? (#tag, @user)"
                   : activeMode.placeholder
               }
-              className="w-full bg-transparent text-[14px] leading-relaxed text-[var(--foreground)] placeholder:text-[var(--muted-foreground)]/75 resize-none outline-none focus-visible:!shadow-none border-none p-0 min-h-[26px] sm:min-h-[30px]"
+              className="w-full bg-transparent text-[14.5px] sm:text-[14px] leading-relaxed text-[var(--foreground)] placeholder:text-[var(--muted-foreground)]/75 resize-none outline-none focus-visible:!shadow-none border-none p-0 pt-1 sm:pt-0 min-h-[34px] sm:min-h-[30px]"
             />
           </div>
 
@@ -391,7 +421,11 @@ const PulseComposer = ({ onCreated, defaultTopic = "general" }) => {
           <button
             type="submit"
             disabled={!canPost || submitting}
-            className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-1.5 rounded-full bg-grad-btn text-white text-[12px] font-semibold shadow-sm hover:opacity-95 active:scale-95 transition-all cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
+            className={`inline-flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-full text-[12px] font-semibold transition-all active:scale-95 cursor-pointer disabled:pointer-events-none ${
+              canPost && !submitting
+                ? "bg-grad-btn text-white shadow-sm hover:opacity-95"
+                : "bg-[var(--surface-2)] text-[var(--muted-foreground)] border border-[var(--border)]/70"
+            }`}
           >
             {submitting ? (
               <Loader2 className="size-3.5 animate-spin" />

@@ -12,7 +12,7 @@ const ScrollToTopButton = () => {
   const [progress, setProgress] = useState(0);
 
   const isDisabledRoute =
-    pathname === "/chat" || pathname.startsWith("/post/");
+    pathname === "/chat" || pathname === "/reels" || pathname.startsWith("/post/");
 
   useEffect(() => {
     if (isDisabledRoute) {

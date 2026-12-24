@@ -395,7 +395,7 @@ const PulseCard = ({
   const topicLabel = PULSE_TOPIC_LABELS[pulse.topic] || "General";
 
   return (
-    <article className="rounded-2xl bg-[var(--surface)]/75 backdrop-blur-xl border border-[var(--border)]/60 p-4 transition-colors duration-200 hover:border-[var(--primary)]/25">
+    <article className="rounded-2xl bg-[var(--surface)]/75 backdrop-blur-xl border border-[var(--border)]/60 p-4 overflow-hidden transition-colors duration-200 hover:border-[var(--primary)]/25">
       {/* Header */}
       <div className="flex items-start gap-3">
         <Avatar
