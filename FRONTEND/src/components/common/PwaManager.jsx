@@ -1,10 +1,21 @@
 import React, { useEffect, useState } from "react";
+import { useSelector } from "react-redux";
 import { useRegisterSW } from "virtual:pwa-register/react";
-import { Download, RefreshCw, Share, X } from "lucide-react";
-import { isIosDevice, isStandaloneApp } from "@/lib/pushNotifications";
+import { BellRing, Download, Loader2, RefreshCw, Share, X } from "lucide-react";
+import { toast } from "sonner";
+import {
+  isBrowserNotificationSupported,
+  isIosDevice,
+  isPushOptedOut,
+  isStandaloneApp,
+  requestNotificationAccess,
+  syncPushSubscriptionIfGranted,
+} from "@/lib/pushNotifications";
 
 const DISMISS_KEY = "nova_pwa_install_dismissed_at";
 const DISMISS_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+const PUSH_PROMPT_DISMISS_KEY = "nova_push_prompt_dismissed_at";
+const PUSH_PROMPT_COOLDOWN_MS = 3 * 24 * 60 * 60 * 1000; // 3 days
 
 // Shared deferred prompt so SettingsPage and PwaManager can both trigger install
 let deferredInstallPrompt = null;
@@ -40,12 +51,25 @@ const isRecentlyDismissed = () => {
   }
 };
 
+const isPushPromptRecentlyDismissed = () => {
+  try {
+    const raw = localStorage.getItem(PUSH_PROMPT_DISMISS_KEY);
+    if (!raw) return false;
+    return Date.now() - Number(raw) < PUSH_PROMPT_COOLDOWN_MS;
+  } catch {
+    return false;
+  }
+};
+
 const PwaManager = () => {
+  const user = useSelector((state) => state.auth?.user);
   const [installReady, setInstallReady] = useState(canPromptInstall);
   const [installed, setInstalled] = useState(isStandaloneApp);
   const [bannerDismissed, setBannerDismissed] = useState(isRecentlyDismissed);
   const [showIosHint, setShowIosHint] = useState(false);
   const [updateReady, setUpdateReady] = useState(false);
+  const [showPushPrompt, setShowPushPrompt] = useState(false);
+  const [pushPromptBusy, setPushPromptBusy] = useState(false);
 
   const [swRegistration, setSwRegistration] = useState(null);
 
@@ -181,6 +205,76 @@ const PwaManager = () => {
     };
   }, []);
 
+  // Auto-sync Web Push subscription for logged-in users who already granted permission,
+  // and proactively prompt for notification permission on both mobile and desktop
+  // (like Facebook/Instagram) instead of hiding the toggle inside Settings.
+  useEffect(() => {
+    if (!user?._id || !isBrowserNotificationSupported() || isPushOptedOut()) {
+      setShowPushPrompt(false);
+      return undefined;
+    }
+
+    if (Notification.permission === "granted") {
+      setShowPushPrompt(false);
+      syncPushSubscriptionIfGranted().catch(() => {});
+      return undefined;
+    }
+
+    if (Notification.permission !== "default" || isPushPromptRecentlyDismissed()) {
+      setShowPushPrompt(false);
+      return undefined;
+    }
+
+    // On iOS Safari web (not added to Home Screen), Web Push isn't allowed yet —
+    // let the iOS Add to Home Screen hint show first.
+    if (isIosDevice() && !isStandaloneApp()) {
+      return undefined;
+    }
+
+    const timer = window.setTimeout(() => {
+      if (Notification.permission === "default" && !isPushOptedOut()) {
+        setShowPushPrompt(true);
+      }
+    }, 3000);
+
+    return () => window.clearTimeout(timer);
+  }, [user?._id]);
+
+  const dismissPushPrompt = () => {
+    setShowPushPrompt(false);
+    try {
+      localStorage.setItem(PUSH_PROMPT_DISMISS_KEY, String(Date.now()));
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
+  const handleAllowNotifications = async () => {
+    if (pushPromptBusy) return;
+    setPushPromptBusy(true);
+    try {
+      const result = await requestNotificationAccess();
+      setShowPushPrompt(false);
+      if (result.subscribed) {
+        toast.success("Notifications enabled! Alerts will arrive even when Nova is closed.");
+      } else if (result.reason === "not_configured") {
+        toast.success("Tab alerts enabled! Add VAPID keys on the server for closed-app push.");
+      } else {
+        toast.success("Notifications enabled!");
+      }
+    } catch (err) {
+      setShowPushPrompt(false);
+      toast.error(err?.message || "Unable to enable notifications.");
+      try {
+        localStorage.setItem(PUSH_PROMPT_DISMISS_KEY, String(Date.now()));
+      } catch {
+        // Ignore storage errors
+      }
+    } finally {
+      setPushPromptBusy(false);
+    }
+  };
+
   const dismissInstallBanner = () => {
     setBannerDismissed(true);
     setShowIosHint(false);
@@ -199,6 +293,9 @@ const PwaManager = () => {
       dismissInstallBanner();
     }
   };
+
+  const installBannerVisible = !installed && !bannerDismissed && installReady;
+  const iosHintVisible = !installed && !bannerDismissed && !installReady && showIosHint;
 
   return (
     <>
@@ -225,8 +322,55 @@ const PwaManager = () => {
         </div>
       )}
 
+      {/* Proactive Facebook-style notification permission prompt (mobile & desktop) */}
+      {showPushPrompt && !installBannerVisible && !iosHintVisible && (
+        <div
+          role="dialog"
+          aria-label="Enable Nova notifications"
+          className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] md:bottom-5 right-4 left-4 md:left-auto z-[9997] md:w-full md:max-w-sm animate-in fade-in slide-in-from-bottom-4 duration-300"
+        >
+          <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-[var(--surface)]/95 backdrop-blur-xl border border-[var(--primary)]/30 shadow-2xl shadow-black/35">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="size-9 rounded-xl bg-[var(--primary)]/15 text-[var(--primary)] flex items-center justify-center shrink-0">
+                <BellRing className="size-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-[var(--foreground)] truncate">
+                  Turn on notifications
+                </p>
+                <p className="text-[11px] text-[var(--muted-foreground)] leading-snug">
+                  Get messages &amp; alerts in other tabs or when Nova is closed.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                disabled={pushPromptBusy}
+                onClick={handleAllowNotifications}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-[11px] font-bold hover:brightness-110 active:scale-95 transition-all cursor-pointer disabled:opacity-60"
+              >
+                {pushPromptBusy ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  "Allow"
+                )}
+              </button>
+              <button
+                type="button"
+                aria-label="Not now"
+                onClick={dismissPushPrompt}
+                className="p-1.5 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
+              >
+                <X className="size-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Subtle install prompt (Android / Chrome / Edge) */}
-      {!installed && !bannerDismissed && installReady && (
+      {installBannerVisible && (
         <div
           role="region"
           aria-label="Install Nova app"
@@ -271,7 +415,7 @@ const PwaManager = () => {
       )}
 
       {/* iOS Safari Add to Home Screen hint */}
-      {!installed && !bannerDismissed && !installReady && showIosHint && (
+      {iosHintVisible && (
         <div
           role="region"
           aria-label="Add Nova to Home Screen"

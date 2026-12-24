@@ -1,11 +1,24 @@
 import axios from "axios";
 import { apiUrl } from "./api";
 
+const PUSH_OPT_OUT_KEY = "nova_push_opted_out";
+
 export const isPushSupported = () =>
   typeof window !== "undefined" &&
   "serviceWorker" in navigator &&
   "PushManager" in window &&
   "Notification" in window;
+
+export const isBrowserNotificationSupported = () =>
+  typeof window !== "undefined" && "Notification" in window;
+
+export const isPushOptedOut = () => {
+  try {
+    return localStorage.getItem(PUSH_OPT_OUT_KEY) === "true";
+  } catch {
+    return false;
+  }
+};
 
 export const isStandaloneApp = () => {
   if (typeof window === "undefined") return false;
@@ -139,10 +152,260 @@ export const enablePushNotifications = async () => {
     { withCredentials: true },
   );
 
+  try {
+    localStorage.removeItem(PUSH_OPT_OUT_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+
   return { subscribed: true, permission: "granted" };
 };
 
+export const syncPushSubscriptionIfGranted = async () => {
+  if (!isPushSupported() || isPushOptedOut()) return { synced: false };
+  if (Notification.permission !== "granted") return { synced: false };
+
+  try {
+    const keyRes = await axios.get(apiUrl("/api/v1/user/push/vapid-public-key"), {
+      withCredentials: true,
+    });
+    if (!keyRes.data?.configured || !keyRes.data?.publicKey) {
+      return { synced: false, reason: "not_configured" };
+    }
+
+    const registration = await navigator.serviceWorker.ready;
+    const expectedKey = urlBase64ToUint8Array(keyRes.data.publicKey);
+    let subscription = await registration.pushManager.getSubscription();
+
+    if (subscription?.options?.applicationServerKey) {
+      const existingBytes = new Uint8Array(subscription.options.applicationServerKey);
+      const keyMismatch =
+        existingBytes.length !== expectedKey.length ||
+        existingBytes.some((byte, idx) => byte !== expectedKey[idx]);
+      if (keyMismatch) {
+        await subscription.unsubscribe().catch(() => {});
+        subscription = null;
+      }
+    }
+
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: expectedKey,
+      });
+    }
+
+    const subJson = subscription.toJSON();
+    await axios.post(
+      apiUrl("/api/v1/user/push/subscribe"),
+      {
+        endpoint: subJson.endpoint,
+        keys: subJson.keys,
+      },
+      { withCredentials: true },
+    );
+
+    return { synced: true };
+  } catch {
+    return { synced: false, reason: "error" };
+  }
+};
+
+export const requestNotificationAccess = async () => {
+  if (!isBrowserNotificationSupported()) {
+    throw new Error("Notifications are not supported in this browser.");
+  }
+
+  if (isPushSupported()) {
+    const permission =
+      Notification.permission === "granted"
+        ? "granted"
+        : await Notification.requestPermission();
+
+    if (permission !== "granted") {
+      throw new Error(
+        permission === "denied"
+          ? "Notifications are blocked. Enable them in your browser site settings."
+          : "Notification permission was dismissed.",
+      );
+    }
+
+    try {
+      localStorage.removeItem(PUSH_OPT_OUT_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+
+    const syncResult = await syncPushSubscriptionIfGranted();
+    return {
+      permission: "granted",
+      subscribed: Boolean(syncResult.synced),
+      reason: syncResult.reason || null,
+    };
+  }
+
+  const permission =
+    Notification.permission === "granted"
+      ? "granted"
+      : await Notification.requestPermission();
+  if (permission !== "granted") {
+    throw new Error(
+      permission === "denied"
+        ? "Notifications are blocked. Enable them in your browser site settings."
+        : "Notification permission was dismissed.",
+    );
+  }
+  return { permission: "granted", subscribed: false, reason: "push_unsupported" };
+};
+
+const buildSocketNotificationCopy = (notification) => {
+  const actorDetails = notification?.userDetails;
+  const actorName =
+    actorDetails?.fullName?.trim() ||
+    (actorDetails?.username ? `@${actorDetails.username}` : "Someone");
+  const actorId = notification?.userId || actorDetails?._id;
+  const postId = notification?.postId;
+  const pulseId = notification?.pulseId;
+
+  switch (notification?.type) {
+    case "message":
+      return {
+        title: actorName,
+        body: "Sent you a new message",
+        url: "/chat",
+        tag: `nova-msg-${actorId || "chat"}`,
+      };
+    case "comment":
+      return {
+        title: "New Comment on Nova",
+        body: `${actorName} commented on your post`,
+        url: postId ? `/post/${postId}` : "/notifications",
+        tag: `nova-comment-${postId || "post"}`,
+      };
+    case "like":
+      return {
+        title: "New Like on Nova",
+        body: `${actorName} liked your post`,
+        url: postId ? `/post/${postId}` : "/notifications",
+        tag: `nova-like-${postId || "post"}`,
+      };
+    case "follow":
+      return {
+        title: "New Follower on Nova",
+        body: `${actorName} started following you`,
+        url: actorId ? `/profile/${actorId}` : "/notifications",
+        tag: `nova-follow-${actorId || "user"}`,
+      };
+    case "repost":
+      return {
+        title: "Post Reposted",
+        body: `${actorName} reposted your post`,
+        url: postId ? `/post/${postId}` : "/notifications",
+        tag: `nova-repost-${postId || "post"}`,
+      };
+    case "tag":
+      return {
+        title: "You Were Tagged",
+        body: `${actorName} tagged you in a post`,
+        url: postId ? `/post/${postId}` : "/notifications",
+        tag: `nova-tag-${postId || "post"}`,
+      };
+    case "collab":
+      return {
+        title: "Collaboration Invite",
+        body: `${actorName} invited you to collaborate on a post`,
+        url: postId ? `/post/${postId}` : "/notifications",
+        tag: `nova-collab-${postId || "post"}`,
+      };
+    case "pulse_like":
+      return {
+        title: "New Pulse Like",
+        body: `${actorName} liked your Pulse`,
+        url: pulseId ? `/pulse/${pulseId}` : "/pulse",
+        tag: `nova-pulse-like-${pulseId || "pulse"}`,
+      };
+    case "pulse_reply":
+      return {
+        title: "New Pulse Reply",
+        body: `${actorName} replied to your Pulse`,
+        url: pulseId ? `/pulse/${pulseId}` : "/pulse",
+        tag: `nova-pulse-reply-${pulseId || "pulse"}`,
+      };
+    case "pulse_repost":
+      return {
+        title: "Pulse Reposted",
+        body: `${actorName} reposted your Pulse`,
+        url: pulseId ? `/pulse/${pulseId}` : "/pulse",
+        tag: `nova-pulse-repost-${pulseId || "pulse"}`,
+      };
+    case "pulse_mention":
+      return {
+        title: "Mentioned in Pulse",
+        body: `${actorName} mentioned you in a Pulse`,
+        url: pulseId ? `/pulse/${pulseId}` : "/pulse",
+        tag: `nova-pulse-mention-${pulseId || "pulse"}`,
+      };
+    default:
+      return {
+        title: "Nova",
+        body: `${actorName} interacted with you`,
+        url: "/notifications",
+        tag: `nova-notif-${notification?.type || "general"}`,
+      };
+  }
+};
+
+export const showBackgroundTabNotification = async (notification) => {
+  if (!notification || !isBrowserNotificationSupported() || isPushOptedOut()) return;
+  if (Notification.permission !== "granted") return;
+
+  // Only show an OS notification when Nova is NOT the actively focused tab/app
+  const isActivelyViewing =
+    document.visibilityState === "visible" &&
+    (typeof document.hasFocus !== "function" || document.hasFocus());
+  if (isActivelyViewing) return;
+
+  const copy = buildSocketNotificationCopy(notification);
+  const icon = notification?.userDetails?.profilePicture || "/pwa-192x192.png";
+  const options = {
+    body: copy.body,
+    icon,
+    badge: "/pwa-192x192.png",
+    tag: copy.tag,
+    // Keep same tag & quiet replacement so if Web Push also fires for this event
+    // it merges cleanly without creating duplicate banners.
+    renotify: false,
+    data: { url: copy.url, type: notification.type },
+  };
+
+  try {
+    const registration =
+      "serviceWorker" in navigator
+        ? await navigator.serviceWorker.getRegistration()
+        : null;
+    if (registration?.showNotification) {
+      await registration.showNotification(copy.title, options);
+      return;
+    }
+    const osNotif = new Notification(copy.title, options);
+    osNotif.onclick = () => {
+      window.focus();
+      if (copy.url && window.location.pathname !== copy.url) {
+        window.location.assign(copy.url);
+      }
+      osNotif.close();
+    };
+  } catch {
+    // Ignore notification permission race or restricted environment errors
+  }
+};
+
 export const disablePushNotifications = async () => {
+  try {
+    localStorage.setItem(PUSH_OPT_OUT_KEY, "true");
+  } catch {
+    // Ignore storage errors
+  }
   const subscription = await getCurrentPushSubscription();
   if (subscription) {
     const endpoint = subscription.endpoint;

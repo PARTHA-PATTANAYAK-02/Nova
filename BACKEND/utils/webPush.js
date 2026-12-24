@@ -197,7 +197,7 @@ export const sendNotificationPush = async ({
     icon: actorDetails?.profilePicture || "/pwa-192x192.png",
     badge: "/pwa-192x192.png",
     tag: copy.tag,
-    renotify: type === "message",
+    renotify: type === "message" || type === "comment" || type === "pulse_reply",
     data: {
       url: copy.url,
       type,

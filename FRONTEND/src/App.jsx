@@ -18,6 +18,7 @@ import { appendPost, removePost, setSelectedPost, updatePost } from "./redux/pos
 import ProtectedRoutes from "@/components/common/ProtectedRoutes";
 import { API_BASE_URL, apiUrl } from "./lib/api";
 import { playMessageSound, playReactionSound } from "./lib/sound";
+import { showBackgroundTabNotification } from "./lib/pushNotifications";
 import NetworkStatusBanner from "@/components/common/NetworkStatusBanner";
 import PwaManager from "@/components/common/PwaManager";
 import { toast } from "sonner";
@@ -511,6 +512,9 @@ function App() {
           return;
         }
         dispatch(setLikeNotification(notification));
+        // Deliver OS-level notification banner when Nova is in another tab / minimized
+        // (same tag deduplicates cleanly with Web Push so there's never a double banner)
+        showBackgroundTabNotification(notification);
       });
 
       socketio.on("notificationRemoved", (removed) => {
