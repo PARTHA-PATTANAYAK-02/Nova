@@ -1012,7 +1012,9 @@ const Messages = ({
   };
 
   const scrollContainerRef = useRef(null);
+  const contentWrapperRef = useRef(null);
   const bottomSentinelRef = useRef(null);
+  const stickToBottomRef = useRef(true);
   const highlightTimerRef = useRef(null);
   const seenIdsRef = useRef(new Set());
   const longPressTimerRef = useRef(null);
@@ -1054,15 +1056,13 @@ const Messages = ({
   const scrollToBottom = useCallback((smooth = false) => {
     const el = scrollContainerRef.current;
     if (!el) return;
+    stickToBottomRef.current = true;
+    // Scroll only the chat container directly (never fight with outer viewport via scrollIntoView)
     if (smooth) {
       el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
     } else {
       el.scrollTop = el.scrollHeight;
     }
-    bottomSentinelRef.current?.scrollIntoView({
-      behavior: smooth ? "smooth" : "auto",
-      block: "end",
-    });
   }, []);
 
     const handleDeleteMessage = async (deleteType) => {
@@ -1523,17 +1523,20 @@ const Messages = ({
 
   useEffect(() => {
     isInitialScrollDoneRef.current = false;
+    stickToBottomRef.current = true;
+    lastMsgIdRef.current = null;
     setShowScrollBottom(false);
     setUnreadWhileScrolled(0);
   }, [selectedUser?._id]);
 
-  /* Immediate layout snap when user or message set changes so the latest message always opens */
+  /* Immediate layout snap once the active chat finishes loading so the latest message always opens */
   useLayoutEffect(() => {
     const el = scrollContainerRef.current;
-    if (el && messages?.length && !isInitialScrollDoneRef.current) {
+    if (el && !messageRequest.loading && messages?.length && !isInitialScrollDoneRef.current) {
       el.scrollTop = el.scrollHeight;
+      stickToBottomRef.current = true;
     }
-  }, [messages?.length, selectedUser?._id]);
+  }, [messageRequest.loading, messages?.length, selectedUser?._id]);
 
   /* Multi-phase initial scroll to bottom when opening chat / messages load (ALWAYS opens to latest message) */
   useEffect(() => {
@@ -1542,18 +1545,19 @@ const Messages = ({
 
     if (!isInitialScrollDoneRef.current) {
       const snap = () => {
-        if (el) el.scrollTop = el.scrollHeight;
-        bottomSentinelRef.current?.scrollIntoView({ behavior: "auto", block: "end" });
+        if (el && stickToBottomRef.current) {
+          el.scrollTop = el.scrollHeight;
+        }
       };
 
       snap();
       const r1 = requestAnimationFrame(snap);
-      const t1 = setTimeout(snap, 40);
-      const t2 = setTimeout(snap, 120);
+      const t1 = setTimeout(snap, 60);
+      const t2 = setTimeout(snap, 180);
       const t3 = setTimeout(() => {
         snap();
         isInitialScrollDoneRef.current = true;
-      }, 300);
+      }, 360);
 
       return () => {
         cancelAnimationFrame(r1);
@@ -1564,26 +1568,53 @@ const Messages = ({
     }
   }, [messageRequest.loading, messages?.length, selectedUser?._id]);
 
+  /* Keep pinned to bottom whenever content or viewport grows (images/videos loading,
+     typing indicator appearing, mobile keyboard opening) — ONLY when user is at bottom! */
+  useEffect(() => {
+    const scrollEl = scrollContainerRef.current;
+    const contentEl = contentWrapperRef.current;
+    if (!scrollEl || typeof ResizeObserver === "undefined") return undefined;
+
+    const keepAtBottom = () => {
+      if (!stickToBottomRef.current) return;
+      scrollEl.scrollTop = scrollEl.scrollHeight;
+    };
+
+    const ro = new ResizeObserver(keepAtBottom);
+    if (contentEl) ro.observe(contentEl);
+    ro.observe(scrollEl);
+    return () => ro.disconnect();
+  }, [selectedUser?._id, messageRequest.loading, messages?.length]);
+
   /* Auto scroll on incoming / newly sent messages */
   useEffect(() => {
     const el = scrollContainerRef.current;
     if (!el || messageRequest.loading || !messages?.length) return;
 
     const latestMsg = messages[messages.length - 1];
-    const isNewBottomMessage =
-      latestMsg && latestMsg._id !== lastMsgIdRef.current;
+    const prevLastId = lastMsgIdRef.current;
+    const isNewBottomMessage = Boolean(latestMsg && latestMsg._id !== prevLastId);
     lastMsgIdRef.current = latestMsg?._id;
 
     if (isNewBottomMessage) {
       const isNear = isNearBottom();
       const isMyMessage = isSameUser(latestMsg.senderId, user?._id);
-      if (isNear || isMyMessage || !isInitialScrollDoneRef.current) {
-        requestAnimationFrame(() => scrollToBottom(!isInitialScrollDoneRef.current ? false : true));
+      if (isNear || stickToBottomRef.current || isMyMessage || !isInitialScrollDoneRef.current) {
+        const shouldSmooth = Boolean(prevLastId && isInitialScrollDoneRef.current);
+        requestAnimationFrame(() => scrollToBottom(shouldSmooth));
       } else {
         setUnreadWhileScrolled((prev) => prev + 1);
       }
     }
   }, [messages, messageRequest.loading, scrollToBottom, user?._id]);
+
+  /* Auto scroll when opponent starts typing so the typing indicator is always visible */
+  useEffect(() => {
+    if (!isTyping || messageRequest.loading) return;
+    if (stickToBottomRef.current || isNearBottom()) {
+      requestAnimationFrame(() => scrollToBottom(true));
+    }
+  }, [isTyping, typingText, messageRequest.loading, scrollToBottom]);
 
   const scrollRafRef = useRef(null);
   const handleScroll = () => {
@@ -1594,6 +1625,7 @@ const Messages = ({
       if (!el) return;
 
       const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+      stickToBottomRef.current = distanceFromBottom <= 140;
       const isFar = distanceFromBottom > 220;
       setShowScrollBottom((prev) => (prev !== isFar ? isFar : prev));
       if (!isFar) {
@@ -1643,6 +1675,7 @@ const Messages = ({
         onScroll={handleScroll}
         className="nova-messages__scroll"
       >
+        <div ref={contentWrapperRef} className="flex flex-col gap-[2px] w-full min-h-full shrink-0">
         {messageRequest.loading ? (
           <LoadingState message="Loading messages…" />
         ) : messageRequest.error ? (
@@ -2224,6 +2257,7 @@ const Messages = ({
           </div>
         )}
         <div ref={bottomSentinelRef} className="h-0 w-full shrink-0" />
+        </div>
       </div>
 
       {/* ═══ WhatsApp / Telegram Floating Scroll-To-Bottom Button ═══ */}
