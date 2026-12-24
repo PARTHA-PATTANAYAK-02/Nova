@@ -37,6 +37,7 @@ export const getNotifications = async (req, res) => {
       "pulse_reply",
       "pulse_repost",
       "pulse_mention",
+      "new_pulse",
     ];
     if (type && type !== "all") {
       if (type === "pulse") {

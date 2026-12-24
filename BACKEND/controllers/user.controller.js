@@ -1201,11 +1201,11 @@ export const followOrUnfollow = async (req, res) => {
     // mai check krunga ki follow krna hai ya unfollow
     const isFollowing = (user.following || []).some((id) => (id?._id || id)?.toString() === jiskoFollowKrunga.toString());
     if (isFollowing) {
-      // unfollow logic ayega
+      // unfollow logic ayega (also clear Creator Bell subscription automatically)
       await Promise.all([
         User.updateOne(
           { _id: followKrneWala },
-          { $pull: { following: jiskoFollowKrunga } },
+          { $pull: { following: jiskoFollowKrunga, notifyFromUsers: jiskoFollowKrunga } },
         ),
         User.updateOne(
           { _id: jiskoFollowKrunga },
@@ -1241,5 +1241,72 @@ export const followOrUnfollow = async (req, res) => {
   } catch (error) {
     console.error("followOrUnfollow error:", error);
     return res.status(500).json({ success: false, message: "Failed to update follow status" });
+  }
+};
+
+/* ══════════════ CREATOR BELL (OPT-IN NEW POST / PULSE ALERTS) ══════════════ */
+export const getNotifySubscriptionStatus = async (req, res) => {
+  try {
+    const targetId = String(req.params.id || "").trim();
+    if (!mongoose.Types.ObjectId.isValid(targetId)) {
+      return res.status(400).json({ success: false, message: "Invalid user ID." });
+    }
+    const me = await User.findById(req.id).select("notifyFromUsers").lean();
+    const subscribed = (me?.notifyFromUsers || []).some(
+      (id) => String(id) === targetId,
+    );
+    return res.status(200).json({ success: true, subscribed });
+  } catch (error) {
+    console.error("getNotifySubscriptionStatus error:", error);
+    return res.status(500).json({ success: false, message: "Unable to check bell status." });
+  }
+};
+
+export const toggleNotifySubscription = async (req, res) => {
+  try {
+    const targetId = String(req.params.id || "").trim();
+    if (!mongoose.Types.ObjectId.isValid(targetId)) {
+      return res.status(400).json({ success: false, message: "Invalid user ID." });
+    }
+    if (targetId === String(req.id)) {
+      return res.status(400).json({ success: false, message: "You cannot enable alerts for yourself." });
+    }
+
+    const me = await User.findById(req.id).select("notifyFromUsers following");
+    if (!me) {
+      return res.status(404).json({ success: false, message: "User not found." });
+    }
+
+    const isFollowing = (me.following || []).some((id) => String(id) === targetId);
+    if (!isFollowing) {
+      return res.status(400).json({
+        success: false,
+        message: "Follow this user first to turn on post alerts.",
+      });
+    }
+
+    const already = (me.notifyFromUsers || []).some((id) => String(id) === targetId);
+    if (already) {
+      await User.updateOne(
+        { _id: req.id },
+        { $pull: { notifyFromUsers: targetId } },
+      );
+    } else {
+      await User.updateOne(
+        { _id: req.id },
+        { $addToSet: { notifyFromUsers: targetId } },
+      );
+    }
+
+    return res.status(200).json({
+      success: true,
+      subscribed: !already,
+      message: already
+        ? "Post & Pulse alerts turned off."
+        : "You'll be notified on new posts & Pulses! 🔔",
+    });
+  } catch (error) {
+    console.error("toggleNotifySubscription error:", error);
+    return res.status(500).json({ success: false, message: "Unable to update alert setting." });
   }
 };

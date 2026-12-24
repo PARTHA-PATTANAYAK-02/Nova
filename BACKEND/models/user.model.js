@@ -34,6 +34,7 @@ const userSchema = new mongoose.Schema(
     taggingPrivacy: { type: String, enum: ["everyone", "following", "no_one"], default: "everyone" },
     blockedUsers: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
     pulseMutedUsers: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+    notifyFromUsers: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
   },
   { timestamps: true },
 );
@@ -43,5 +44,6 @@ userSchema.index({ previousUsernames: 1 });
 userSchema.index({ fullName: 1 });
 userSchema.index({ following: 1 });
 userSchema.index({ followers: 1 });
+userSchema.index({ notifyFromUsers: 1 });
 
 export const User = mongoose.model("User", userSchema);

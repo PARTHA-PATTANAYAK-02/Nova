@@ -108,3 +108,44 @@ export const createAndEmitNotification = async ({
 
   return notification;
 };
+
+// Notify users who explicitly enabled the Creator Bell on this author's profile
+// (opt-in only — zero spam for regular followers).
+export const notifyCreatorBellSubscribers = async ({
+  authorId,
+  type,
+  postId,
+  pulseId,
+  excludeIds = [],
+}) => {
+  if (!authorId || !type) return;
+  try {
+    const excludeSet = new Set([
+      String(authorId),
+      ...excludeIds.filter(Boolean).map((id) => String(id)),
+    ]);
+
+    const subscribers = await User.find({
+      notifyFromUsers: authorId,
+    })
+      .select("_id")
+      .limit(200)
+      .lean();
+
+    for (const sub of subscribers) {
+      const subId = String(sub._id);
+      if (excludeSet.has(subId)) continue;
+      createAndEmitNotification({
+        recipient: sub._id,
+        actor: authorId,
+        type,
+        postId,
+        pulseId,
+      }).catch((err) => {
+        console.error("Creator bell notify error:", err?.message || err);
+      });
+    }
+  } catch (err) {
+    console.error("notifyCreatorBellSubscribers error:", err?.message || err);
+  }
+};

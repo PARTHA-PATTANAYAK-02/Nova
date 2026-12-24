@@ -5,7 +5,10 @@ import { User } from "../models/user.model.js";
 import { Comment } from "../models/comment.model.js";
 import { Notification } from "../models/notification.model.js";
 import { getReceiverSocketId, getReceiverSocketIds, io } from "../socket/socket.js";
-import { createAndEmitNotification } from "../utils/notifications.js";
+import {
+  createAndEmitNotification,
+  notifyCreatorBellSubscribers,
+} from "../utils/notifications.js";
 import { publishSingleScheduledPost } from "../utils/scheduledPostPublisher.js";
 
 const PUBLISHED_FILTER = {
@@ -382,6 +385,18 @@ export const addNewPost = async (req, res) => {
         }
       }
     }
+
+    // Notify opt-in Creator Bell subscribers (skip collab & tagged users to avoid duplicates)
+    const excludeBellIds = [
+      ...validatedCollaborators,
+      ...validatedTaggedUsers.map((t) => (t.user?._id || t.user)?.toString()),
+    ];
+    notifyCreatorBellSubscribers({
+      authorId,
+      type: "new_post",
+      postId: post._id,
+      excludeIds: excludeBellIds,
+    }).catch(() => {});
 
     io.emit("newPost", post);
 

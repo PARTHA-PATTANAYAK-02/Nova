@@ -157,6 +157,20 @@ const getNotificationCopy = ({ type, actorName, postId, pulseId, actorId, conver
         url: pulseId ? `/pulse/${pulseId}` : "/pulse",
         tag: `nova-pulse-mention-${pulseId || "pulse"}`,
       };
+    case "new_post":
+      return {
+        title: actorName,
+        body: "Shared a new post on Nova",
+        url: postId ? `/post/${postId}` : "/notifications",
+        tag: `nova-new-post-${postId || actorId || "post"}`,
+      };
+    case "new_pulse":
+      return {
+        title: actorName,
+        body: "Posted a new Pulse",
+        url: pulseId ? `/pulse/${pulseId}` : "/pulse",
+        tag: `nova-new-pulse-${pulseId || actorId || "pulse"}`,
+      };
     default:
       return {
         title: "Nova",

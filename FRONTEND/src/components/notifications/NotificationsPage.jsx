@@ -189,7 +189,7 @@ const NotificationsPage = () => {
   };
 
   const handleItemClick = (n) => {
-    if (n.type?.startsWith("pulse_")) {
+    if (n.type?.startsWith("pulse_") || n.type === "new_pulse") {
       navigate(n.pulseId ? `/pulse/${n.pulseId}` : "/pulse");
       return;
     }
@@ -265,6 +265,10 @@ const NotificationsPage = () => {
         return <Repeat2Icon size={13} className="text-emerald-400 stroke-[2.5]" />;
       case "pulse_mention":
         return <Zap size={13} className="text-[var(--primary)]" />;
+      case "new_post":
+        return <AnimatedIcon icon={BellRingIcon} size={13} className="text-[var(--primary)]" />;
+      case "new_pulse":
+        return <Zap size={13} className="text-[var(--primary)]" />;
       default:
         return (
           <AnimatedIcon
@@ -300,6 +304,10 @@ const NotificationsPage = () => {
         return "reposted your Pulse";
       case "pulse_mention":
         return "mentioned you in a Pulse";
+      case "new_post":
+        return "shared a new post";
+      case "new_pulse":
+        return "posted a new Pulse";
       default:
         return "interacted with you";
     }
@@ -525,7 +533,7 @@ const NotificationsPage = () => {
                           </p>
                           <p className="text-[11px] text-[var(--muted-foreground)]/80 mt-0.5 flex items-center gap-1.5">
                             <span>{formatTimeAgo(n.createdAt)}</span>
-                            {n.type?.startsWith("pulse_") && (
+                            {(n.type?.startsWith("pulse_") || n.type === "new_pulse") && (
                               <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9.5px] font-semibold bg-[var(--primary)]/12 text-[var(--primary)] leading-none">
                                 <Zap className="size-2.5" />
                                 Pulse

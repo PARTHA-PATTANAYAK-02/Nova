@@ -9,7 +9,10 @@ import { PulseReply } from "../models/pulseReply.model.js";
 import { User } from "../models/user.model.js";
 import { Notification } from "../models/notification.model.js";
 import { getReceiverSocketIds, io } from "../socket/socket.js";
-import { createAndEmitNotification } from "../utils/notifications.js";
+import {
+  createAndEmitNotification,
+  notifyCreatorBellSubscribers,
+} from "../utils/notifications.js";
 
 const AUTHOR_SELECT = "username fullName profilePicture";
 const HASHTAG_RE = /#([\p{L}\p{M}\p{N}_]+)/gu;
@@ -208,6 +211,7 @@ export const createPulse = async (req, res) => {
     io.emit("newPulse", pulse);
 
     // Emit Pulse mention notifications asynchronously (skip self)
+    // and notify opt-in Creator Bell subscribers (excluding already-mentioned users)
     const mentionNames = extractMentionUsernames(
       `${title} ${content} ${poll?.question || ""}`
     );
@@ -216,8 +220,10 @@ export const createPulse = async (req, res) => {
         .select("_id username")
         .lean()
         .then((mentionedUsers) => {
+          const mentionedIds = [];
           mentionedUsers.forEach((mu) => {
             if (String(mu._id) !== String(authorId)) {
+              mentionedIds.push(String(mu._id));
               createAndEmitNotification({
                 recipient: mu._id,
                 actor: authorId,
@@ -226,8 +232,26 @@ export const createPulse = async (req, res) => {
               }).catch(() => {});
             }
           });
+          notifyCreatorBellSubscribers({
+            authorId,
+            type: "new_pulse",
+            pulseId: pulse._id,
+            excludeIds: mentionedIds,
+          }).catch(() => {});
         })
-        .catch(() => {});
+        .catch(() => {
+          notifyCreatorBellSubscribers({
+            authorId,
+            type: "new_pulse",
+            pulseId: pulse._id,
+          }).catch(() => {});
+        });
+    } else {
+      notifyCreatorBellSubscribers({
+        authorId,
+        type: "new_pulse",
+        pulseId: pulse._id,
+      }).catch(() => {});
     }
 
     return res.status(201).json({

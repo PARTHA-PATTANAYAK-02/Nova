@@ -26,6 +26,8 @@ const notificationSchema = new mongoose.Schema(
         "pulse_reply",
         "pulse_repost",
         "pulse_mention",
+        "new_post",
+        "new_pulse",
       ],
       required: true,
     },

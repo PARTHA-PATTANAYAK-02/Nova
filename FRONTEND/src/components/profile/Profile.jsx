@@ -7,6 +7,8 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useSelector, useDispatch } from "react-redux";
 import {
   AtSign,
+  Bell,
+  BellRing,
   Heart,
   MessageCircle,
   Bookmark,
@@ -428,6 +430,49 @@ const Profile = () => {
     (id) => (id?._id || id)?.toString() === userProfile?._id?.toString(),
   );
 
+  const [bellSubscribed, setBellSubscribed] = useState(false);
+  const [bellLoading, setBellLoading] = useState(false);
+
+  useEffect(() => {
+    const targetId = userProfile?._id?.toString();
+    if (!targetId || isLoggedInUserProfile || !isFollowing) {
+      setBellSubscribed(false);
+      return undefined;
+    }
+    let active = true;
+    axios
+      .get(apiUrl(`/api/v1/user/notify/${targetId}`), { withCredentials: true })
+      .then((res) => {
+        if (active && res.data?.success) {
+          setBellSubscribed(Boolean(res.data.subscribed));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [userProfile?._id, isLoggedInUserProfile, isFollowing]);
+
+  const handleToggleBell = async () => {
+    if (!userProfile?._id || bellLoading || !isFollowing) return;
+    setBellLoading(true);
+    try {
+      const res = await axios.post(
+        apiUrl(`/api/v1/user/notify/${userProfile._id}`),
+        {},
+        { withCredentials: true },
+      );
+      if (res.data?.success) {
+        setBellSubscribed(Boolean(res.data.subscribed));
+        toast.success(res.data.message);
+      }
+    } catch (error) {
+      toast.error(error?.response?.data?.message || "Unable to update alert setting.");
+    } finally {
+      setBellLoading(false);
+    }
+  };
+
   const handleFollowToggle = async () => {
     if (followLoading || !userProfile?._id) return;
     setFollowLoading(true);
@@ -704,6 +749,28 @@ const Profile = () => {
                   <AnimatedIcon icon={UserPlusIcon} size={16} />
                 )}
               </button>
+              {isFollowing && (
+                <button
+                  type="button"
+                  onClick={handleToggleBell}
+                  disabled={bellLoading}
+                  aria-label={bellSubscribed ? "Turn off post & Pulse alerts" : "Notify on new posts & Pulses"}
+                  title={bellSubscribed ? "Alerts ON — click to turn off" : "Get notified on new posts & Pulses"}
+                  className={`nova-profile__hero-btn group ${
+                    bellSubscribed
+                      ? "!bg-[var(--primary)]/20 !border-[var(--primary)]/50 !text-[var(--primary)]"
+                      : ""
+                  }`}
+                >
+                  {bellLoading ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : bellSubscribed ? (
+                    <BellRing className="size-4" />
+                  ) : (
+                    <Bell className="size-4" />
+                  )}
+                </button>
+              )}
               <Popover open={messagePopupOpen} onOpenChange={setMessagePopupOpen}>
                 <PopoverTrigger asChild>
                   <button
@@ -1034,6 +1101,29 @@ const Profile = () => {
                     </>
                   )}
                 </button>
+                {isFollowing && (
+                  <button
+                    type="button"
+                    onClick={handleToggleBell}
+                    disabled={bellLoading}
+                    aria-label={bellSubscribed ? "Turn off post & Pulse alerts" : "Notify on new posts & Pulses"}
+                    title={bellSubscribed ? "Alerts ON (posts & Pulses)" : "Notify me on new posts & Pulses"}
+                    className={`h-9 px-3 rounded-xl border inline-flex items-center gap-1.5 text-xs font-semibold transition-all cursor-pointer active:scale-95 disabled:opacity-50 ${
+                      bellSubscribed
+                        ? "bg-[var(--primary)]/18 border-[var(--primary)]/55 text-[var(--primary)] shadow-sm shadow-[var(--primary)]/20"
+                        : "bg-[var(--surface-2)]/70 border-[var(--border)]/75 text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:border-[var(--primary)]/40"
+                    }`}
+                  >
+                    {bellLoading ? (
+                      <Loader2 className="size-3.5 animate-spin" />
+                    ) : bellSubscribed ? (
+                      <BellRing className="size-3.5" />
+                    ) : (
+                      <Bell className="size-3.5" />
+                    )}
+                    <span>{bellSubscribed ? "Alerts On" : "Notify"}</span>
+                  </button>
+                )}
               </div>
             )}
           </div>

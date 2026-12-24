@@ -1,7 +1,10 @@
 import { Post } from "../models/post.model.js";
 import { User } from "../models/user.model.js";
 import { io } from "../socket/socket.js";
-import { createAndEmitNotification } from "./notifications.js";
+import {
+  createAndEmitNotification,
+  notifyCreatorBellSubscribers,
+} from "./notifications.js";
 
 const POLL_INTERVAL_MS = 30 * 1000; // Check every 30 seconds
 let timerId = null;
@@ -56,6 +59,17 @@ export const publishSingleScheduledPost = async (post) => {
       }).catch((err) => console.error("Scheduled tag notif error:", err));
     }
   }
+
+  const excludeBellIds = [
+    ...collabIds,
+    ...(post.taggedUsers || []).map((t) => (t.user?._id || t.user)?.toString()),
+  ];
+  notifyCreatorBellSubscribers({
+    authorId: authorIdStr,
+    type: "new_post",
+    postId: post._id,
+    excludeIds: excludeBellIds,
+  }).catch(() => {});
 
   io.emit("newPost", post);
   return post;

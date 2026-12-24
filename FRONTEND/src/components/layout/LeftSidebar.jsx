@@ -228,14 +228,18 @@ const LeftSidebar = () => {
                       ? "reposted your Pulse"
                       : n.type === "pulse_mention"
                         ? "mentioned you in a Pulse"
-                        : "liked your post";
+                        : n.type === "new_post"
+                          ? "shared a new post"
+                          : n.type === "new_pulse"
+                            ? "posted a new Pulse"
+                            : "liked your post";
 
   const handleNotificationClick = (n) => {
-    if (n.type?.startsWith("pulse_")) {
+    if (n.type?.startsWith("pulse_") || n.type === "new_pulse") {
       navigate(n.pulseId ? `/pulse/${n.pulseId}` : "/pulse");
     } else if (n.type === "message") {
       navigate("/chat", { state: { user: n.userDetails } });
-    } else if (n.type === "comment" || n.type === "like" || n.type === "tag" || n.type === "collab" || n.type === "repost") {
+    } else if (n.type === "comment" || n.type === "like" || n.type === "tag" || n.type === "collab" || n.type === "repost" || n.type === "new_post") {
       navigate("/", { state: { notificationPostId: n.postId } });
     } else if (n.type === "follow" && n.userId) {
       navigate(`/profile/${n.userId}`);

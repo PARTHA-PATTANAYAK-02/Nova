@@ -6,6 +6,7 @@ import {
   followOrUnfollow,
   getCurrentUser,
   getActiveSessions,
+  getNotifySubscriptionStatus,
   getProfile,
   getSuggestedUsers,
   login,
@@ -18,6 +19,7 @@ import {
   resetPasswordWithOtp,
   revokeSession,
   searchUsers,
+  toggleNotifySubscription,
   verifyPasswordResetOtp,
   verifyRegistrationOtp,
   verifyPassword,
@@ -65,6 +67,8 @@ router.route("/push/status").get(isAuthenticated, getPushStatus);
 router.route("/push/subscribe").post(isAuthenticated, subscribePush);
 router.route("/push/unsubscribe").post(isAuthenticated, unsubscribePush);
 router.route("/push/test").post(isAuthenticated, sendTestPush);
+router.route("/notify/:id").get(isAuthenticated, getNotifySubscriptionStatus);
+router.route("/notify/:id").post(isAuthenticated, toggleNotifySubscription);
 router.route("/:id/profile").get(isAuthenticated, getProfile);
 router
   .route("/profile/edit")
