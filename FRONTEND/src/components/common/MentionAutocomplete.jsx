@@ -252,6 +252,20 @@ export function useMentionAutocomplete({
     setTrigger(null);
   }, [trigger]);
 
+  // Dismiss popup when clicking/tapping anywhere outside the input and dropdown
+  // (without setting dismissedStartRef, so re-focusing the input opens it again!)
+  useEffect(() => {
+    if (!trigger || disabled || typeof document === "undefined") return undefined;
+    const handlePointerDown = (e) => {
+      const target = e.target;
+      if (inputRef?.current && inputRef.current.contains(target)) return;
+      if (target instanceof Element && target.closest("[data-mention-dropdown='true']")) return;
+      setTrigger(null);
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => document.removeEventListener("pointerdown", handlePointerDown);
+  }, [trigger, disabled, inputRef]);
+
   const selectItem = useCallback(
     (item) => {
       if (!trigger || !item) return;
@@ -320,8 +334,22 @@ export function useMentionAutocomplete({
   );
 
   const bindHandlers = {
+    onFocus: (e) => {
+      dismissedStartRef.current = null;
+      updateTriggerFromElement(e.currentTarget);
+    },
+    onBlur: () => {
+      window.setTimeout(() => {
+        if (document.activeElement !== inputRef?.current) {
+          setTrigger(null);
+        }
+      }, 120);
+    },
     onSelect: (e) => updateTriggerFromElement(e.currentTarget),
-    onClick: (e) => updateTriggerFromElement(e.currentTarget),
+    onClick: (e) => {
+      dismissedStartRef.current = null;
+      updateTriggerFromElement(e.currentTarget);
+    },
     onKeyUp: (e) => {
       if (["ArrowDown", "ArrowUp", "Enter", "Tab", "Escape"].includes(e.key)) return;
       updateTriggerFromElement(e.currentTarget);
@@ -355,8 +383,9 @@ const MentionAutocomplete = ({ state, placement = "top", className = "" }) => {
   return (
     <div
       role="listbox"
+      data-mention-dropdown="true"
       aria-label={trigger?.type === "#" ? "Hashtag suggestions" : "User mention suggestions"}
-      className={`absolute ${posClass} z-[80] max-h-60 overflow-y-auto scroll-hide rounded-2xl border border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-xl shadow-2xl p-1.5 animate-in fade-in duration-120 ${className}`}
+      className={`absolute ${posClass} z-[120] max-h-60 overflow-y-auto scroll-hide rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-[0_22px_56px_-16px_rgba(0,0,0,0.65)] p-1.5 animate-in fade-in duration-120 ${className}`}
     >
       <div className="flex items-center justify-between px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
         <span>{trigger?.type === "#" ? "Trending Hashtags" : "Mention someone"}</span>

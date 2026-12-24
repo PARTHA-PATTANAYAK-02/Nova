@@ -148,7 +148,7 @@ const PulseComposer = ({ onCreated, defaultTopic = "general" }) => {
   return (
     <form
       onSubmit={handleSubmit}
-      className="rounded-2xl bg-[var(--surface)]/85 backdrop-blur-xl border border-[var(--border)]/70 p-3 sm:p-3.5 space-y-3 sm:space-y-2.5 shadow-[0_10px_28px_-18px_rgba(0,0,0,0.35)] transition-colors focus-within:border-[var(--primary)]/40 focus-within:shadow-[0_12px_32px_-18px_var(--glow)]"
+      className="relative z-30 rounded-2xl bg-[var(--surface)]/85 backdrop-blur-xl border border-[var(--border)]/70 p-3 sm:p-3.5 space-y-3 sm:space-y-2.5 shadow-[0_10px_28px_-18px_rgba(0,0,0,0.35)] transition-colors focus-within:border-[var(--primary)]/40 focus-within:shadow-[0_12px_32px_-18px_var(--glow)]"
     >
       {/* Mobile full-width balanced segmented control (zero dead space on right!) */}
       <div className="sm:hidden grid grid-cols-3 gap-0.5 p-1 rounded-xl bg-[var(--surface-2)]/85 border border-[var(--border)]/55">
