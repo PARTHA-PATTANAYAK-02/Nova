@@ -13,7 +13,8 @@ const MainLayout = ({ children }) => {
   const { pathname } = useLocation();
   const isChatPage = pathname === "/chat";
   const isPostPage = pathname.startsWith("/post/");
-  const isNoScrollPage = isChatPage || isPostPage;
+  const isReelsPage = pathname === "/reels";
+  const isNoScrollPage = isChatPage || isPostPage || isReelsPage;
 
   return (
     <div className="relative min-h-dvh w-full">

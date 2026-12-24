@@ -37,6 +37,7 @@ const ProfileSetup = lazy(() => import("@/components/onboarding/ProfileSetup"));
 const WelcomeScreen = lazy(() => import("@/components/onboarding/WelcomeScreen"));
 const PostDetailPage = lazy(() => import("@/components/feed/PostDetailPage"));
 const HashtagExplorePage = lazy(() => import("@/components/feed/HashtagExplorePage"));
+const ReelsPage = lazy(() => import("@/components/feed/ReelsPage"));
 const NotificationsPage = lazy(() => import("@/components/notifications/NotificationsPage"));
 const SettingsPage = lazy(() => import("@/components/settings/SettingsPage"));
 
@@ -134,6 +135,16 @@ const browserRouter = createBrowserRouter([
           <ProtectedRoutes>
             <RouteSuspense>
               <SearchPage />
+            </RouteSuspense>
+          </ProtectedRoutes>
+        ),
+      },
+      {
+        path: "/reels",
+        element: (
+          <ProtectedRoutes>
+            <RouteSuspense>
+              <ReelsPage />
             </RouteSuspense>
           </ProtectedRoutes>
         ),

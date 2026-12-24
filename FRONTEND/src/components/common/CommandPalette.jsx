@@ -7,6 +7,7 @@ import {
   Search,
   Home,
   Compass,
+  Film,
   MessageCircle,
   Bell,
   Bookmark,
@@ -312,6 +313,7 @@ const CommandPalette = () => {
               {[
                 { label: "Home Feed", icon: Home, path: "/", kw: "home feed" },
                 { label: "Explore & Search", icon: Compass, path: "/explore", kw: "explore search discover" },
+                { label: "Reels", icon: Film, path: "/reels", kw: "reels videos shorts vertical" },
                 { label: "Messages", icon: MessageCircle, path: "/chat", kw: "messages chat dm" },
                 { label: "Notifications", icon: Bell, path: "/notifications", kw: "notifications alerts" },
                 {

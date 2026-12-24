@@ -1,4 +1,5 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Film } from "lucide-react";
 import {
   HouseIcon,
   SearchIcon,
@@ -35,6 +36,7 @@ import { getDisplayName, getProfileCompletion } from "@/lib/utils";
 
 const ROUTE_PREFETCHERS = {
   explore: () => import("@/components/search/SearchPage"),
+  reels: () => import("@/components/feed/ReelsPage"),
   chat: () => import("@/components/chat/ChatPage"),
   notif: () => import("@/components/notifications/NotificationsPage"),
   settings: () => import("@/components/settings/SettingsPage"),
@@ -255,6 +257,14 @@ const LeftSidebar = () => {
       action: () => navigate("/explore"),
     },
     {
+      kind: "reels",
+      icon: Film,
+      iconRef: null,
+      text: "Reels",
+      path: "/reels",
+      action: () => navigate("/reels"),
+    },
+    {
       kind: "chat",
       icon: MessageCircleIcon,
       iconRef: chatIconRef,
@@ -352,8 +362,8 @@ const LeftSidebar = () => {
           </button>
         </div>
 
-        {/* ── NAV (BALANCED VERTICAL DISTRIBUTION - NO CLIPPING) ──── */}
-        <nav className="relative z-10 flex-1 flex flex-col justify-evenly px-3 py-2 min-h-0 select-none">
+        {/* ── NAV (SCROLLABLE ON SHORT LAPTOPS - NO CLIPPING) ──── */}
+        <nav className="relative z-10 flex-1 flex flex-col gap-1 px-3 py-2 min-h-0 overflow-y-auto no-scrollbar select-none">
           {navItems.map((item, i) => {
             /* NOTIFICATIONS */
             if (item.type === "notifications") {

@@ -2,16 +2,11 @@ import React, { useEffect, useState } from "react";
 // eslint-disable-next-line no-unused-vars -- used in JSX as <motion.*>
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  Bookmark, ChevronRight, CircleFadingPlus, Heart, Home, LayoutGrid, MessageCircle, Plus, PlusSquare, LogOut, Search, Compass, Settings, X, User, Trash2,
+  Bell, Bookmark, ChevronRight, CircleFadingPlus, Film, LayoutGrid, MessageCircle, Plus, PlusSquare, Search,
 } from "lucide-react";
 import { useBackButtonClose } from "@/hooks/useBackButtonClose";
 import {
   HouseIcon,
-  CompassIcon,
-  SquarePlusIcon,
-  MessageCircleIcon,
-  BellRingIcon,
-  UserIcon,
   SettingsIcon,
   LogOutIcon,
 } from "@animateicons/react/lucide";
@@ -20,17 +15,11 @@ import { useSelector, useDispatch } from "react-redux";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import CreatePost from "@/components/feed/CreatePost";
 import CreateStoryDialog from "@/components/feed/CreateStoryDialog";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { toast } from "sonner";
 import axios from "axios";
 import { setAuthUser } from "@/redux/authSlice";
 import { setPosts, setSelectedPost } from "@/redux/postSlice";
-import {
-  markNotificationsRead,
-  dismissModalNotification,
-  dismissAllModalNotifications,
-  setNotifications,
-} from "@/redux/rtnSlice";
+import { markNotificationsRead } from "@/redux/rtnSlice";
 import { getDisplayName, getErrorMessage, getProfileCompletion } from "@/lib/utils";
 import { apiUrl } from "@/lib/api";
 
@@ -122,64 +111,15 @@ const MobileBottomNav = () => {
     }
   }, [showProfileMenu]);
 
-  const getNotificationText = (n) =>
-    n.type === "comment"
-      ? "commented on your post"
-      : n.type === "message"
-        ? "sent you a message"
-        : n.type === "follow"
-          ? "started following you"
-          : n.type === "tag"
-            ? "tagged you in a post"
-            : n.type === "collab"
-              ? "invited you to collaborate on a post"
-              : n.type === "repost"
-                ? "reposted your post"
-                : "liked your post";
-
-  const handleNotificationClick = (n) => {
-    if (n.type === "message") {
-      navigate("/chat", { state: { user: n.userDetails } });
-    } else if (n.type === "comment" || n.type === "like" || n.type === "tag" || n.type === "collab" || n.type === "repost") {
-      navigate("/", { state: { notificationPostId: n.postId } });
-    } else if (n.type === "follow" && n.userId) {
-      navigate(`/profile/${n.userId}`);
-    } else {
-      navigate("/");
-    }
-  };
-
-  const handleRemoveNotification = (id) => {
-    dispatch(dismissModalNotification(id));
-    axios
-      .patch(apiUrl(`/api/v1/user/notifications/${id}/dismiss-modal`), {}, { withCredentials: true })
-      .catch(() => undefined);
-  };
-
-  const handleClearAllNotifications = () => {
-    if (likeNotification.length === 0) return;
-    dispatch(dismissAllModalNotifications());
-    axios
-      .patch(apiUrl("/api/v1/user/notifications/dismiss-modal-all"), {}, { withCredentials: true })
-      .catch(() => undefined);
-  };
-
-  const handleNotificationsOpen = (isOpen) => {
-    if (isOpen) {
+  const handleOpenNotifications = () => {
+    setShowProfileMenu(false);
+    if (unreadCount > 0) {
       dispatch(markNotificationsRead());
-      axios
-        .get(apiUrl("/api/v1/user/notifications?source=modal"), { withCredentials: true })
-        .then((res) => {
-          if (res.data?.success) {
-            dispatch(setNotifications({ notifications: res.data.notifications || [] }));
-          }
-        })
-        .catch(() => undefined);
-
       axios
         .patch(apiUrl("/api/v1/user/notifications/read"), {}, { withCredentials: true })
         .catch(() => undefined);
     }
+    navigate("/notifications");
   };
 
   const handleLogout = async () => {
@@ -402,161 +342,17 @@ const MobileBottomNav = () => {
               }}
             />
 
-            {/* 2. NOTIFICATIONS */}
-            <div className="flex items-center justify-center">
-              <Popover onOpenChange={(isOpen) => {
-                if (isOpen) setFabOpen(false);
-                handleNotificationsOpen(isOpen);
-              }}>
-                <PopoverTrigger asChild>
-                  <button
-                    aria-label="Notifications"
-                    title="Notifications"
-                    className={`
-                      relative w-full h-14 flex flex-col items-center justify-center
-                      transition-all duration-200 active:scale-90
-                      outline-none cursor-pointer
-                      ${
-                        isActive("/notifications")
-                          ? "text-[var(--primary)]"
-                          : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
-                      }
-                    `}
-                  >
-                    <div className="relative flex items-center justify-center">
-                      <BellRingIcon size={21} />
-                      {unreadCount > 0 && (
-                        <span className="
-                          absolute -top-1.5 -right-2 flex h-4 min-w-4 items-center justify-center
-                          rounded-full px-1 text-[9px] font-bold
-                          bg-[var(--primary)] text-white
-                          border-2 border-[var(--surface)]
-                          shadow-sm
-                        ">
-                          {unreadCount > 9 ? "9+" : unreadCount}
-                        </span>
-                      )}
-                    </div>
-                    {isActive("/notifications") && (
-                      <span className="mt-1 size-1.5 rounded-full bg-[var(--primary)]" />
-                    )}
-                  </button>
-                </PopoverTrigger>
-
-            <PopoverContent
-              side="top"
-              align="center"
-              sideOffset={14}
-              collisionPadding={12}
-              className="
-                w-[calc(100vw-24px)] max-w-[380px] p-0 mb-1 overflow-hidden
-                rounded-2xl border-[var(--border)]
-                bg-[var(--surface)]/95 backdrop-blur-xl
-                shadow-[0_24px_64px_-16px_rgba(0,0,0,.28),0_8px_24px_-12px_var(--glow)]
-                animate-in fade-in-0 zoom-in-95 slide-in-from-bottom-2 duration-200
-              "
-            >
-              <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border)]">
-                <div>
-                  <h3 className="font-display text-sm font-semibold text-[var(--foreground)]">
-                    Notifications
-                  </h3>
-                  {likeNotification.length > 0 && (
-                    <p className="text-[10px] mt-0.5 text-[var(--muted-foreground)]">
-                      {likeNotification.length}{" "}
-                      {likeNotification.length === 1 ? "notification" : "notifications"}
-                    </p>
-                  )}
-                </div>
-                {likeNotification.length > 0 && (
-                  <button
-                    onClick={handleClearAllNotifications}
-                    className="
-                      inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg
-                      text-[11px] font-medium text-[var(--muted-foreground)]
-                      hover:text-[var(--danger)] hover:bg-[var(--danger)]/8
-                      active:scale-95 transition-all duration-200 outline-none
-                    "
-                  >
-                    <Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} />
-                    Clear all
-                  </button>
-                )}
-              </div>
-
-              <div className="max-h-[55vh] overflow-y-auto">
-                {likeNotification.length === 0 ? (
-                  <div className="py-10 px-5 flex flex-col items-center text-center">
-                    <div className="size-11 rounded-full bg-[var(--surface-2)] flex items-center justify-center mb-3">
-                      <Heart className="size-5 text-[var(--muted-foreground)]" strokeWidth={1.6} />
-                    </div>
-                    <p className="text-sm font-medium text-[var(--foreground)]">
-                      All caught up
-                    </p>
-                    <p className="text-xs mt-1 text-[var(--muted-foreground)]">
-                      No notifications yet
-                    </p>
-                  </div>
-                ) : (
-                  likeNotification.map((n, index) => (
-                    <div
-                      key={n._id}
-                      onClick={() => handleNotificationClick(n)}
-                      className="
-                        group flex items-center gap-3 px-4 py-3 cursor-pointer
-                        hover:bg-[var(--surface-2)] transition-all duration-200
-                        animate-in fade-in-0 slide-in-from-bottom-1
-                      "
-                      style={{ animationDelay: `${index * 35}ms` }}
-                    >
-                      <Avatar className="h-9 w-9 shrink-0">
-                        <AvatarImage src={n.userDetails?.profilePicture} />
-                        <AvatarFallback>
-                          {getDisplayName(n.userDetails, "U").charAt(0).toUpperCase()}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs text-[var(--foreground)] leading-relaxed">
-                          <span className="font-semibold">
-                            {getDisplayName(n.userDetails, "A user")}
-                          </span>{" "}
-                          <span className="text-[var(--muted-foreground)]">
-                            {getNotificationText(n)}
-                          </span>
-                        </p>
-                      </div>
-                      <button
-                        aria-label="Remove notification"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleRemoveNotification(n._id);
-                        }}
-                        className="
-                          shrink-0 h-7 w-7 rounded-full
-                          flex items-center justify-center
-                          text-[var(--muted-foreground)] opacity-0 group-hover:opacity-100
-                          hover:text-[var(--danger)] hover:bg-[var(--danger)]/8
-                          active:scale-90 transition-all duration-200 outline-none
-                        "
-                      >
-                        <X className="h-3.5 w-3.5" strokeWidth={2} />
-                      </button>
-                    </div>
-                  ))
-                )}
-              </div>
-
-              <div className="p-2 border-t border-[var(--border)] bg-[var(--surface-2)]/60">
-                <button
-                  onClick={() => navigate("/notifications")}
-                  className="w-full py-2 px-3 text-xs font-semibold text-center rounded-xl bg-primary/10 text-primary hover:bg-primary/20 transition-all active:scale-[0.98]"
-                >
-                  Open Notification Center →
-                </button>
-              </div>
-            </PopoverContent>
-          </Popover>
-        </div>
+            {/* 2. REELS */}
+            <NavBtn
+              to="/reels"
+              active={isActive("/reels")}
+              icon={<Film className="size-5" strokeWidth={2} />}
+              label="Reels"
+              onClick={() => {
+                setFabOpen(false);
+                setShowProfileMenu(false);
+              }}
+            />
 
           {/* 3. CENTER NOTCH SPACER */}
           <div aria-hidden="true" />
@@ -591,14 +387,22 @@ const MobileBottomNav = () => {
                 relative w-full h-14 flex flex-col items-center justify-center
                 transition-all duration-200 active:scale-90 outline-none cursor-pointer
                 ${
-                  showProfileMenu || isActive("/settings")
+                  showProfileMenu || isActive("/settings") || isActive("/notifications")
                     ? "text-[var(--primary)]"
                     : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
                 }
               `}
             >
-              <LayoutGrid className="size-5" strokeWidth={2} />
-              {(showProfileMenu || isActive("/settings")) && (
+              <span className="relative flex items-center justify-center">
+                <LayoutGrid className="size-5" strokeWidth={2} />
+                {unreadCount > 0 && (
+                  <span
+                    aria-label={`${unreadCount} unread notifications`}
+                    className="absolute -top-1 -right-1 size-2.5 rounded-full bg-rose-500 ring-2 ring-[var(--surface)] animate-pulse"
+                  />
+                )}
+              </span>
+              {(showProfileMenu || isActive("/settings") || isActive("/notifications")) && (
                 <span className="mt-1 size-1.5 rounded-full bg-[var(--primary)]" />
               )}
             </button>
@@ -618,7 +422,7 @@ const MobileBottomNav = () => {
           <div
             className={`
               md:hidden fixed bottom-[calc(4.2rem+env(safe-area-inset-bottom,0px))] right-2 sm:right-auto sm:left-1/2 sm:translate-x-[6px] z-50
-              w-[220px] overflow-hidden rounded-[22px]
+              w-[220px] max-h-[calc(100dvh-6rem)] overflow-y-auto no-scrollbar rounded-[22px]
               border border-[var(--border)]/60
               bg-[var(--surface)]/90 backdrop-blur-2xl
               shadow-[0_24px_64px_-16px_rgba(0,0,0,.3),0_8px_24px_-12px_var(--glow)]
@@ -654,6 +458,25 @@ const MobileBottomNav = () => {
                 </div>
                 <ChevronRight className="size-4 text-[var(--muted-foreground)] group-hover:text-[var(--foreground)] group-hover:translate-x-0.5 transition-all shrink-0" />
               </div>
+            </button>
+
+            <button
+              onClick={handleOpenNotifications}
+              className="
+                group w-full flex items-center gap-3 px-4 py-3
+                text-sm text-[var(--foreground)]
+                hover:bg-[var(--surface-2)] transition-all duration-200 outline-none
+              "
+            >
+              <span className="size-8 rounded-lg flex items-center justify-center bg-[var(--surface-2)] group-hover:bg-[var(--primary)]/12 transition-colors duration-200">
+                <Bell className="size-4" />
+              </span>
+              <span className="flex-1 text-left font-medium">Notifications</span>
+              {unreadCount > 0 && (
+                <span className="flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-bold bg-rose-500 text-white shadow-sm">
+                  {unreadCount > 9 ? "9+" : unreadCount}
+                </span>
+              )}
             </button>
 
             <button

@@ -1562,9 +1562,10 @@ body[data-theme-accent="solid-slate"] {
   position: relative;
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 12px;
   width: 100%;
-  padding: 10px 14px;
+  padding: 9px 14px;
   border-radius: 16px;
   font-size: 14px;
   font-weight: 500;
