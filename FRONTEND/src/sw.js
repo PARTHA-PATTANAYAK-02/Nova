@@ -2,7 +2,7 @@
 import { clientsClaim } from "workbox-core";
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from "workbox-precaching";
 import { NavigationRoute, registerRoute } from "workbox-routing";
-import { CacheFirst, StaleWhileRevalidate } from "workbox-strategies";
+import { CacheFirst, NetworkFirst, StaleWhileRevalidate } from "workbox-strategies";
 import { ExpirationPlugin } from "workbox-expiration";
 
 cleanupOutdatedCaches();
@@ -12,8 +12,32 @@ clientsClaim();
 // Precache app shell and built static assets injected by vite-plugin-pwa
 precacheAndRoute(self.__WB_MANIFEST);
 
-// SPA fallback for client-side routes; never intercept API or Socket.IO paths
-const navigationHandler = createHandlerBoundToURL("/index.html");
+// SPA navigation: ALWAYS try network first (with no-store) so opening the installed
+// PWA immediately loads the latest deployed version without needing to open the browser.
+// Falls back to the precached app shell when offline or if the network times out.
+const precachedShellFallback = createHandlerBoundToURL("/index.html");
+const navigationNetworkFirst = new NetworkFirst({
+  cacheName: "nova-app-shell",
+  networkTimeoutSeconds: 3,
+  fetchOptions: { cache: "no-store" },
+  plugins: [
+    new ExpirationPlugin({
+      maxEntries: 5,
+      maxAgeSeconds: 60 * 60 * 24,
+    }),
+  ],
+});
+
+const navigationHandler = async (params) => {
+  try {
+    const response = await navigationNetworkFirst.handle(params);
+    if (response && response.ok) return response;
+  } catch {
+    // Fall through to precached shell when offline
+  }
+  return precachedShellFallback(params);
+};
+
 registerRoute(
   new NavigationRoute(navigationHandler, {
     denylist: [/^\/api\//, /^\/socket\.io\//],

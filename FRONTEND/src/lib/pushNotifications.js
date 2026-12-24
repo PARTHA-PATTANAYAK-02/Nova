@@ -106,12 +106,26 @@ export const enablePushNotifications = async () => {
   }
 
   const registration = await navigator.serviceWorker.ready;
+  const expectedKey = urlBase64ToUint8Array(keyRes.data.publicKey);
   let subscription = await registration.pushManager.getSubscription();
+
+  // If an existing subscription was created with a different/old VAPID key,
+  // replace it so production Web Push doesn't fail silently with 401/403.
+  if (subscription?.options?.applicationServerKey) {
+    const existingBytes = new Uint8Array(subscription.options.applicationServerKey);
+    const keyMismatch =
+      existingBytes.length !== expectedKey.length ||
+      existingBytes.some((byte, idx) => byte !== expectedKey[idx]);
+    if (keyMismatch) {
+      await subscription.unsubscribe().catch(() => {});
+      subscription = null;
+    }
+  }
 
   if (!subscription) {
     subscription = await registration.pushManager.subscribe({
       userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(keyRes.data.publicKey),
+      applicationServerKey: expectedKey,
     });
   }
 

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useRegisterSW } from "virtual:pwa-register/react";
-import { Download, Share, X } from "lucide-react";
+import { Download, RefreshCw, Share, X } from "lucide-react";
 import { isIosDevice, isStandaloneApp } from "@/lib/pushNotifications";
 
 const DISMISS_KEY = "nova_pwa_install_dismissed_at";
@@ -45,25 +45,100 @@ const PwaManager = () => {
   const [installed, setInstalled] = useState(isStandaloneApp);
   const [bannerDismissed, setBannerDismissed] = useState(isRecentlyDismissed);
   const [showIosHint, setShowIosHint] = useState(false);
+  const [updateReady, setUpdateReady] = useState(false);
+
+  const [swRegistration, setSwRegistration] = useState(null);
 
   useRegisterSW({
     onRegisteredSW(_swUrl, registration) {
       if (!registration) return;
-      const checkUpdate = () => {
-        if (typeof navigator !== "undefined" && !navigator.onLine) return;
+      setSwRegistration(registration);
+      // Immediately check for a newer deployment when the app opens
+      if (typeof navigator === "undefined" || navigator.onLine) {
         registration.update().catch(() => {});
-      };
-      // Silently check for new deployments every 30 minutes
-      setInterval(checkUpdate, 30 * 60 * 1000);
-      // Also check when returning to the app on mobile or desktop
-      document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState === "visible") checkUpdate();
-      });
+      }
     },
     onRegisterError(error) {
       console.error("[PWA] Service worker registration failed:", error);
     },
   });
+
+  // Periodically and on app resume, check for new Service Worker builds (with proper cleanup)
+  useEffect(() => {
+    if (!swRegistration) return undefined;
+
+    const checkUpdate = () => {
+      if (typeof navigator !== "undefined" && !navigator.onLine) return;
+      swRegistration.update().catch(() => {});
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") checkUpdate();
+    };
+
+    const intervalId = window.setInterval(checkUpdate, 15 * 60 * 1000);
+    document.addEventListener("visibilitychange", handleVisibility);
+    window.addEventListener("focus", checkUpdate);
+    window.addEventListener("pageshow", checkUpdate);
+    window.addEventListener("online", checkUpdate);
+
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener("focus", checkUpdate);
+      window.removeEventListener("pageshow", checkUpdate);
+      window.removeEventListener("online", checkUpdate);
+    };
+  }, [swRegistration]);
+
+  // When a newer Service Worker takes control of an already-loaded PWA window,
+  // auto-reload safely (or show a Refresh pill if the user is actively typing).
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
+      return undefined;
+    }
+
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let handled = false;
+
+    const isUserTyping = () => {
+      const el = document.activeElement;
+      if (!el) return false;
+      const tag = el.tagName?.toLowerCase();
+      return tag === "input" || tag === "textarea" || el.isContentEditable;
+    };
+
+    const handleControllerChange = () => {
+      if (!hadController || handled) return;
+      handled = true;
+
+      if (isUserTyping()) {
+        setUpdateReady(true);
+        return;
+      }
+
+      // Guard against accidental reload loops across rapid SW swaps
+      try {
+        const lastReload = Number(sessionStorage.getItem("nova_sw_reloaded_at") || 0);
+        if (Date.now() - lastReload < 15000) {
+          setUpdateReady(true);
+          return;
+        }
+        sessionStorage.setItem("nova_sw_reloaded_at", String(Date.now()));
+      } catch {
+        // Ignore sessionStorage errors
+      }
+
+      window.setTimeout(() => {
+        window.location.reload();
+      }, 150);
+    };
+
+    navigator.serviceWorker.addEventListener("controllerchange", handleControllerChange);
+    return () => {
+      navigator.serviceWorker.removeEventListener("controllerchange", handleControllerChange);
+    };
+  }, []);
 
   useEffect(() => {
     const handleBeforeInstall = (event) => {
@@ -127,6 +202,29 @@ const PwaManager = () => {
 
   return (
     <>
+      {/* Shown when an update activates while user is actively typing */}
+      {updateReady && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-[calc(0.75rem+env(safe-area-inset-top,0px))] left-1/2 -translate-x-1/2 z-[9998] animate-in fade-in slide-in-from-top-3 duration-200"
+        >
+          <div className="flex items-center gap-2.5 pl-3.5 pr-2 py-2 rounded-full bg-[var(--surface)]/95 backdrop-blur-xl border border-[var(--primary)]/40 shadow-2xl shadow-black/40">
+            <span className="text-xs font-semibold text-[var(--foreground)] whitespace-nowrap">
+              New Nova update ready
+            </span>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] text-[11px] font-bold hover:brightness-110 active:scale-95 transition-all cursor-pointer whitespace-nowrap"
+            >
+              <RefreshCw className="size-3" />
+              Refresh
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Subtle install prompt (Android / Chrome / Edge) */}
       {!installed && !bannerDismissed && installReady && (
         <div
