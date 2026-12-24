@@ -27,6 +27,7 @@ import {
   ArrowDown,
   Hash,
   X,
+  Zap,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -314,6 +315,7 @@ const CommandPalette = () => {
                 { label: "Home Feed", icon: Home, path: "/", kw: "home feed" },
                 { label: "Explore & Search", icon: Compass, path: "/explore", kw: "explore search discover" },
                 { label: "Reels", icon: Film, path: "/reels", kw: "reels videos shorts vertical" },
+                { label: "Nova Pulse", icon: Zap, path: "/pulse", kw: "pulse threads thoughts discussions polls text" },
                 { label: "Messages", icon: MessageCircle, path: "/chat", kw: "messages chat dm" },
                 { label: "Notifications", icon: Bell, path: "/notifications", kw: "notifications alerts" },
                 {

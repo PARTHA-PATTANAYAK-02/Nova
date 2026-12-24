@@ -7,6 +7,8 @@ import { EmailOtp } from "../models/emailOtp.model.js";
 import { Message } from "../models/message.model.js";
 import { Notification } from "../models/notification.model.js";
 import { Note } from "../models/note.model.js";
+import { Pulse } from "../models/pulse.model.js";
+import { PulseReply } from "../models/pulseReply.model.js";
 import { Post } from "../models/post.model.js";
 import { PushSubscription } from "../models/pushSubscription.model.js";
 import { Session } from "../models/session.model.js";
@@ -118,6 +120,8 @@ const cleanAccountRecords = async ({ userId, email, profilePicture, coverPicture
   );
   await Notification.deleteMany({ $or: notificationFilters }, options);
   await Note.deleteMany({ author: userId }, options);
+  await PulseReply.deleteMany({ author: userId }, options);
+  await Pulse.deleteMany({ author: userId }, options);
   await PushSubscription.deleteMany({ user: userId }, options);
   await Session.deleteMany({ user: userId }, options);
   await Message.deleteMany(

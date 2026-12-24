@@ -31,9 +31,21 @@ export const getNotifications = async (req, res) => {
       });
     }
 
-    // Notification Center view: supports filtering and pagination
+    // Notification Center view: supports group ("social" / "pulse") and exact type filtering
+    const PULSE_NOTIF_TYPES = [
+      "pulse_like",
+      "pulse_reply",
+      "pulse_repost",
+      "pulse_mention",
+    ];
     if (type && type !== "all") {
-      query.type = type;
+      if (type === "pulse") {
+        query.type = { $in: PULSE_NOTIF_TYPES };
+      } else if (type === "social") {
+        query.type = { $nin: PULSE_NOTIF_TYPES };
+      } else {
+        query.type = type;
+      }
     }
 
     const pageNum = Math.max(1, parseInt(page, 10) || 1);
@@ -80,6 +92,7 @@ const formatNotification = (notification) => ({
   userId: notification.actor?._id,
   userDetails: notification.actor,
   postId: notification.postId?._id || notification.postId,
+  pulseId: notification.pulseId?._id || notification.pulseId,
   post: notification.postId,
   messageId: notification.messageId,
   conversationId: notification.conversationId,

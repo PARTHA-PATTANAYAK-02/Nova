@@ -50,7 +50,9 @@ import {
   UserMinus,
   BarChart3,
   CalendarClock,
+  Zap,
 } from "lucide-react";
+import PulseCard from "@/components/pulse/PulseCard";
 import {
   QrCodeIcon,
   UserPlusIcon,
@@ -170,6 +172,9 @@ const Profile = () => {
   const [storyCardOpen, setStoryCardOpen] = useState(false);
   const [insightsOpen, setInsightsOpen] = useState(false);
   const [scheduledOpen, setScheduledOpen] = useState(false);
+  const [userPulses, setUserPulses] = useState([]);
+  const [pulsesLoading, setPulsesLoading] = useState(false);
+  const [pulsesLoadedFor, setPulsesLoadedFor] = useState(null);
 
   /* ═══ Highlights State ═══ */
   const [highlights, setHighlights] = useState([]);
@@ -353,11 +358,40 @@ const Profile = () => {
     setCoverOpen(false);
     setProfileStory(null);
     setProfileStoryOpen(false);
+    setUserPulses([]);
+    setPulsesLoadedFor(null);
     dispatch(setSelectedPost(null));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
 
   const isLoggedInUserProfile = user?._id === userProfile?._id;
+
+  // Lazily load user's Pulses when switching to the Profile "Pulse" tab
+  useEffect(() => {
+    if (activeTab !== "pulse" || !userProfile?._id) return;
+    if (pulsesLoadedFor === userProfile._id) return;
+    let cancelled = false;
+    setPulsesLoading(true);
+    axios
+      .get(apiUrl(`/api/v1/pulse/user/${userProfile._id}`), {
+        withCredentials: true,
+      })
+      .then((res) => {
+        if (!cancelled && res.data?.success) {
+          setUserPulses(res.data.pulses || []);
+          setPulsesLoadedFor(userProfile._id);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setUserPulses([]);
+      })
+      .finally(() => {
+        if (!cancelled) setPulsesLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, userProfile?._id, pulsesLoadedFor]);
 
   useEffect(() => {
     let active = true;
@@ -1102,11 +1136,69 @@ const Profile = () => {
                 <AnimatedIcon icon={UsersIcon} size={15} />
                 <span>Collabs</span>
               </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("pulse")}
+                className={`nova-tab ${activeTab === "pulse" ? "is-active" : ""}`}
+              >
+                <Zap size={14} />
+                <span>Pulse</span>
+              </button>
             </div>
           </div>
 
-          {/* ══════════════ GRID OR SAVED COLLECTIONS ══════════════ */}
-          {activeTab === "saved" ? (
+          {/* ══════════════ GRID, PULSE, OR SAVED COLLECTIONS ══════════════ */}
+          {activeTab === "pulse" ? (
+            <div className="max-w-xl mx-auto px-2 sm:px-0 py-4 space-y-3">
+              {pulsesLoading ? (
+                <div className="flex items-center justify-center py-12 gap-2 text-xs text-[var(--muted-foreground)]">
+                  <Loader2 className="size-4 animate-spin text-[var(--primary)]" />
+                  <span>Loading Pulses…</span>
+                </div>
+              ) : userPulses.length === 0 ? (
+                <div className="rounded-2xl bg-[var(--surface)]/65 border border-[var(--border)]/60 p-10 text-center space-y-2">
+                  <div className="mx-auto size-11 rounded-2xl bg-[var(--surface-2)] flex items-center justify-center text-[var(--primary)]">
+                    <Zap className="size-5" />
+                  </div>
+                  <p className="text-sm font-semibold text-[var(--foreground)]">
+                    No Pulses yet
+                  </p>
+                  <p className="text-xs text-[var(--muted-foreground)]">
+                    {isLoggedInUserProfile
+                      ? "Share a quick thought, discussion, or poll on Nova Pulse."
+                      : "This creator hasn't shared any Pulses yet."}
+                  </p>
+                  {isLoggedInUserProfile && (
+                    <button
+                      type="button"
+                      onClick={() => navigate("/pulse")}
+                      className="mt-2 px-4 py-1.5 rounded-full bg-grad-btn text-white text-xs font-semibold cursor-pointer"
+                    >
+                      Open Nova Pulse
+                    </button>
+                  )}
+                </div>
+              ) : (
+                userPulses.map((p) => (
+                  <PulseCard
+                    key={p._id}
+                    pulse={p}
+                    onUpdated={(updated) =>
+                      setUserPulses((prev) =>
+                        prev.map((x) => (x._id === updated._id ? updated : x))
+                      )
+                    }
+                    onDeleted={(deletedId) =>
+                      setUserPulses((prev) =>
+                        prev.filter((x) => x._id !== deletedId)
+                      )
+                    }
+                    onTopicClick={() => navigate("/pulse")}
+                  />
+                ))
+              )}
+            </div>
+          ) : activeTab === "saved" ? (
             <SavedCollectionsSection
               allBookmarks={userProfile?.bookmarks || []}
               isLoggedInUser={isLoggedInUserProfile}

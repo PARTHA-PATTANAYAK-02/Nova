@@ -5,6 +5,7 @@ import {
   Calendar,
   Tag,
   Users,
+  Zap,
 } from "lucide-react";
 import {
   BellRingIcon,
@@ -188,6 +189,10 @@ const NotificationsPage = () => {
   };
 
   const handleItemClick = (n) => {
+    if (n.type?.startsWith("pulse_")) {
+      navigate(n.pulseId ? `/pulse/${n.pulseId}` : "/pulse");
+      return;
+    }
     if (n.type === "message") {
       navigate("/chat", { state: { user: n.userDetails } });
       return;
@@ -252,6 +257,14 @@ const NotificationsPage = () => {
         return <AnimatedIcon icon={Users} size={13} className="text-violet-400 stroke-[2.5]" />;
       case "tag":
         return <AnimatedIcon icon={TagIcon} size={13} className="text-pink-400" />;
+      case "pulse_like":
+        return <HeartIcon size={13} fill="#ff315d" className="text-[#ff315d]" />;
+      case "pulse_reply":
+        return <MessageCircleIcon size={13} fill="currentColor" className="text-cyan-400" />;
+      case "pulse_repost":
+        return <Repeat2Icon size={13} className="text-emerald-400 stroke-[2.5]" />;
+      case "pulse_mention":
+        return <Zap size={13} className="text-[var(--primary)]" />;
       default:
         return (
           <AnimatedIcon
@@ -279,6 +292,14 @@ const NotificationsPage = () => {
         return "sent you a message";
       case "tag":
         return "tagged you in a post";
+      case "pulse_like":
+        return "liked your Pulse";
+      case "pulse_reply":
+        return "replied to your Pulse";
+      case "pulse_repost":
+        return "reposted your Pulse";
+      case "pulse_mention":
+        return "mentioned you in a Pulse";
       default:
         return "interacted with you";
     }
@@ -307,6 +328,8 @@ const NotificationsPage = () => {
 
   const FILTER_TABS = [
     { id: "all", label: "All" },
+    { id: "social", label: "Social" },
+    { id: "pulse", label: "Pulse", icon: Zap, color: "text-[var(--primary)]" },
     { id: "collab", label: "Collabs", icon: Users, color: "text-violet-400" },
     { id: "like", label: "Likes", icon: HeartIcon, color: "text-[#ff315d]" },
     { id: "comment", label: "Comments", icon: MessageCircleIcon, color: "text-cyan-400" },
@@ -500,8 +523,14 @@ const NotificationsPage = () => {
                               {getActionText(n)}
                             </span>
                           </p>
-                          <p className="text-[11px] text-[var(--muted-foreground)]/80 mt-0.5">
-                            {formatTimeAgo(n.createdAt)}
+                          <p className="text-[11px] text-[var(--muted-foreground)]/80 mt-0.5 flex items-center gap-1.5">
+                            <span>{formatTimeAgo(n.createdAt)}</span>
+                            {n.type?.startsWith("pulse_") && (
+                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9.5px] font-semibold bg-[var(--primary)]/12 text-[var(--primary)] leading-none">
+                                <Zap className="size-2.5" />
+                                Pulse
+                              </span>
+                            )}
                           </p>
                         </div>
                       </div>

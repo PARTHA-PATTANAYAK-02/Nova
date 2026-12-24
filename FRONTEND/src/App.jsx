@@ -38,6 +38,7 @@ const WelcomeScreen = lazy(() => import("@/components/onboarding/WelcomeScreen")
 const PostDetailPage = lazy(() => import("@/components/feed/PostDetailPage"));
 const HashtagExplorePage = lazy(() => import("@/components/feed/HashtagExplorePage"));
 const ReelsPage = lazy(() => import("@/components/feed/ReelsPage"));
+const PulsePage = lazy(() => import("@/components/pulse/PulsePage"));
 const NotificationsPage = lazy(() => import("@/components/notifications/NotificationsPage"));
 const SettingsPage = lazy(() => import("@/components/settings/SettingsPage"));
 
@@ -145,6 +146,26 @@ const browserRouter = createBrowserRouter([
           <ProtectedRoutes>
             <RouteSuspense>
               <ReelsPage />
+            </RouteSuspense>
+          </ProtectedRoutes>
+        ),
+      },
+      {
+        path: "/pulse",
+        element: (
+          <ProtectedRoutes>
+            <RouteSuspense>
+              <PulsePage />
+            </RouteSuspense>
+          </ProtectedRoutes>
+        ),
+      },
+      {
+        path: "/pulse/:id",
+        element: (
+          <ProtectedRoutes>
+            <RouteSuspense>
+              <PulsePage />
             </RouteSuspense>
           </ProtectedRoutes>
         ),

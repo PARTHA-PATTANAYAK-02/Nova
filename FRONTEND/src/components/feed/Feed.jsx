@@ -8,7 +8,7 @@ import MobileSuggested from "@/components/users/MobileSuggested";
 import { ErrorState } from "@/components/common/RequestState";
 import { fetchExploreCached, getExploreCacheSnapshot } from "@/lib/exploreCache";
 import { getDisplayName } from "@/lib/utils";
-import { ArrowDown, Command, Compass, Loader2, Search } from "lucide-react";
+import { ArrowDown, Command, Compass, Loader2, Search, Zap } from "lucide-react";
 import { playCommentSound } from "@/lib/sound";
 
 /* time-based greeting */
@@ -331,6 +331,14 @@ const Feed = ({ requestState }) => {
               </button>
             );
           })}
+
+          <Link
+            to="/pulse"
+            className="relative pb-2.5 pt-1 inline-flex items-center gap-1 text-[14.5px] font-semibold tracking-[-0.01em] text-[var(--muted-foreground)] hover:text-[var(--primary)] transition-colors duration-200 outline-none focus-visible:!shadow-none"
+          >
+            <Zap className="size-3.5 text-[var(--primary)]" strokeWidth={2.4} />
+            <span>Pulse</span>
+          </Link>
         </div>
 
         <button

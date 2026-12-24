@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Film } from "lucide-react";
+import { Film, Zap } from "lucide-react";
 import {
   HouseIcon,
   SearchIcon,
@@ -37,6 +37,7 @@ import { getDisplayName, getProfileCompletion } from "@/lib/utils";
 const ROUTE_PREFETCHERS = {
   explore: () => import("@/components/search/SearchPage"),
   reels: () => import("@/components/feed/ReelsPage"),
+  pulse: () => import("@/components/pulse/PulsePage"),
   chat: () => import("@/components/chat/ChatPage"),
   notif: () => import("@/components/notifications/NotificationsPage"),
   settings: () => import("@/components/settings/SettingsPage"),
@@ -219,10 +220,20 @@ const LeftSidebar = () => {
               ? "invited you to collaborate on a post"
               : n.type === "repost"
                 ? "reposted your post"
-                : "liked your post";
+                : n.type === "pulse_like"
+                  ? "liked your Pulse"
+                  : n.type === "pulse_reply"
+                    ? "replied to your Pulse"
+                    : n.type === "pulse_repost"
+                      ? "reposted your Pulse"
+                      : n.type === "pulse_mention"
+                        ? "mentioned you in a Pulse"
+                        : "liked your post";
 
   const handleNotificationClick = (n) => {
-    if (n.type === "message") {
+    if (n.type?.startsWith("pulse_")) {
+      navigate(n.pulseId ? `/pulse/${n.pulseId}` : "/pulse");
+    } else if (n.type === "message") {
       navigate("/chat", { state: { user: n.userDetails } });
     } else if (n.type === "comment" || n.type === "like" || n.type === "tag" || n.type === "collab" || n.type === "repost") {
       navigate("/", { state: { notificationPostId: n.postId } });
@@ -263,6 +274,15 @@ const LeftSidebar = () => {
       text: "Reels",
       path: "/reels",
       action: () => navigate("/reels"),
+    },
+    {
+      kind: "pulse",
+      icon: Zap,
+      iconRef: null,
+      text: "Pulse",
+      path: "/pulse",
+      isActiveOverride: () => location.pathname.startsWith("/pulse"),
+      action: () => navigate("/pulse"),
     },
     {
       kind: "chat",

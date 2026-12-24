@@ -9,12 +9,14 @@ export const createAndEmitNotification = async ({
   actor,
   type,
   postId,
+  pulseId,
   messageId,
   conversationId,
 }) => {
   const notificationQuery = { recipient, actor, type };
   if (messageId) notificationQuery.messageId = messageId;
   if (postId) notificationQuery.postId = postId;
+  if (pulseId) notificationQuery.pulseId = pulseId;
   if (conversationId) notificationQuery.conversationId = conversationId;
 
   // Reuse the same DB document for repeat actions (e.g. liking the same post
@@ -44,6 +46,7 @@ export const createAndEmitNotification = async ({
       actor,
       type,
       postId,
+      pulseId,
       messageId,
       conversationId,
       modalDismissed: false,
@@ -74,6 +77,7 @@ export const createAndEmitNotification = async ({
     userId: actor,
     userDetails: actorDetails,
     postId,
+    pulseId,
     post: postDetails,
     messageId,
     conversationId,
@@ -94,6 +98,7 @@ export const createAndEmitNotification = async ({
       actorDetails,
       type,
       postId,
+      pulseId,
       conversationId,
       notificationId: notification._id,
     }).catch((err) => {

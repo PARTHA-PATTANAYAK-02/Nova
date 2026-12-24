@@ -78,7 +78,7 @@ export const sendPushToUser = async (userId, payload) => {
   return { sent, failed, removed: expiredIds.length };
 };
 
-const getNotificationCopy = ({ type, actorName, postId, actorId, conversationId }) => {
+const getNotificationCopy = ({ type, actorName, postId, pulseId, actorId, conversationId }) => {
   switch (type) {
     case "message":
       return {
@@ -129,6 +129,34 @@ const getNotificationCopy = ({ type, actorName, postId, actorId, conversationId 
         url: postId ? `/post/${postId}` : "/notifications",
         tag: `nova-collab-${postId || "post"}`,
       };
+    case "pulse_like":
+      return {
+        title: "New Pulse Like",
+        body: `${actorName} liked your Pulse`,
+        url: pulseId ? `/pulse/${pulseId}` : "/pulse",
+        tag: `nova-pulse-like-${pulseId || "pulse"}`,
+      };
+    case "pulse_reply":
+      return {
+        title: "New Pulse Reply",
+        body: `${actorName} replied to your Pulse`,
+        url: pulseId ? `/pulse/${pulseId}` : "/pulse",
+        tag: `nova-pulse-reply-${pulseId || "pulse"}`,
+      };
+    case "pulse_repost":
+      return {
+        title: "Pulse Reposted",
+        body: `${actorName} reposted your Pulse`,
+        url: pulseId ? `/pulse/${pulseId}` : "/pulse",
+        tag: `nova-pulse-repost-${pulseId || "pulse"}`,
+      };
+    case "pulse_mention":
+      return {
+        title: "Mentioned in Pulse",
+        body: `${actorName} mentioned you in a Pulse`,
+        url: pulseId ? `/pulse/${pulseId}` : "/pulse",
+        tag: `nova-pulse-mention-${pulseId || "pulse"}`,
+      };
     default:
       return {
         title: "Nova",
@@ -144,6 +172,7 @@ export const sendNotificationPush = async ({
   actorDetails,
   type,
   postId,
+  pulseId,
   conversationId,
   notificationId,
 }) => {
@@ -157,6 +186,7 @@ export const sendNotificationPush = async ({
     type,
     actorName,
     postId: postId?.toString?.() || postId,
+    pulseId: pulseId?.toString?.() || pulseId,
     actorId: actorDetails?._id?.toString?.() || actorDetails?._id,
     conversationId: conversationId?.toString?.() || conversationId,
   });

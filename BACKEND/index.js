@@ -11,6 +11,7 @@ import storyRoute from "./routes/story.route.js";
 import collectionRoute from "./routes/collection.route.js";
 import aiRoute from "./routes/ai.route.js";
 import noteRoute from "./routes/note.route.js";
+import pulseRoute from "./routes/pulse.route.js";
 import { removeLegacyStoryTtlIndex, startStoryCleanup } from "./utils/storyCleanup.js";
 import { startScheduledPostPublisher } from "./utils/scheduledPostPublisher.js";
 import { app, server } from "./socket/socket.js";
@@ -46,6 +47,7 @@ app.use("/api/v1/story", storyRoute);
 app.use("/api/v1/collection", collectionRoute);
 app.use("/api/v1/ai", aiRoute);
 app.use("/api/v1/note", noteRoute);
+app.use("/api/v1/pulse", pulseRoute);
 
 const startServer = async () => {
   const databaseConnected = await connectDB();

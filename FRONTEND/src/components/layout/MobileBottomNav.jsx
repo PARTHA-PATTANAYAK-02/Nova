@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 // eslint-disable-next-line no-unused-vars -- used in JSX as <motion.*>
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  Bell, Bookmark, ChevronRight, CircleFadingPlus, Film, LayoutGrid, MessageCircle, Plus, PlusSquare, Search,
+  Bell, Bookmark, ChevronRight, CircleFadingPlus, Film, LayoutGrid, MessageCircle, Plus, PlusSquare, Search, Zap,
 } from "lucide-react";
 import { useBackButtonClose } from "@/hooks/useBackButtonClose";
 import {
@@ -458,6 +458,23 @@ const MobileBottomNav = () => {
                 </div>
                 <ChevronRight className="size-4 text-[var(--muted-foreground)] group-hover:text-[var(--foreground)] group-hover:translate-x-0.5 transition-all shrink-0" />
               </div>
+            </button>
+
+            <button
+              onClick={() => {
+                navigate("/pulse");
+                setShowProfileMenu(false);
+              }}
+              className="
+                group w-full flex items-center gap-3 px-4 py-3
+                text-sm text-[var(--foreground)]
+                hover:bg-[var(--surface-2)] transition-all duration-200 outline-none
+              "
+            >
+              <span className="size-8 rounded-lg flex items-center justify-center bg-[var(--surface-2)] group-hover:bg-[var(--primary)]/12 transition-colors duration-200">
+                <Zap className="size-4 text-[var(--primary)]" />
+              </span>
+              <span className="flex-1 text-left font-medium">Nova Pulse</span>
             </button>
 
             <button
