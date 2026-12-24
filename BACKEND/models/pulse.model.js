@@ -87,6 +87,18 @@ const pulseSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    reports: [
+      {
+        user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+        reason: {
+          type: String,
+          enum: ["spam", "harassment", "hate", "misinformation", "other"],
+          default: "other",
+        },
+        details: { type: String, trim: true, maxlength: 300, default: "" },
+        createdAt: { type: Date, default: Date.now },
+      },
+    ],
   },
   { timestamps: true }
 );

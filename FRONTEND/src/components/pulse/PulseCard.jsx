@@ -8,6 +8,7 @@ import {
   Check,
   Clock,
   CornerDownRight,
+  Flag,
   Heart,
   Loader2,
   Lock,
@@ -18,6 +19,7 @@ import {
   Send,
   Share2,
   Trash2,
+  VolumeX,
   X,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -27,6 +29,8 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import RichText from "@/components/common/RichText";
+import LinkPreviewCard from "@/components/common/LinkPreviewCard";
+import { extractFirstUrl } from "@/lib/linkPreview";
 import { apiUrl } from "@/lib/api";
 import { fmtCount, getDisplayName, getErrorMessage } from "@/lib/utils";
 import {
@@ -125,11 +129,20 @@ const ReplyItem = ({
   );
 };
 
+const REPORT_OPTIONS = [
+  { id: "spam", label: "Spam" },
+  { id: "harassment", label: "Harassment" },
+  { id: "hate", label: "Hate speech" },
+  { id: "misinformation", label: "Misinformation" },
+  { id: "other", label: "Other" },
+];
+
 const PulseCard = ({
   pulse,
   onUpdated,
   onDeleted,
   onTopicClick,
+  onMutedAuthor,
   defaultExpandReplies = false,
 }) => {
   const navigate = useNavigate();
@@ -141,6 +154,9 @@ const PulseCard = ({
   const isOwner = Boolean(myId && authorId && myId === authorId);
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const [reportMode, setReportMode] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const [muting, setMuting] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editTitle, setEditTitle] = useState(pulse.title || "");
   const [editContent, setEditContent] = useState(pulse.content || "");
@@ -158,6 +174,11 @@ const PulseCard = ({
   const liked = (pulse.likes || []).some((id) => String(id?._id || id) === myId);
   const reposted = (pulse.reposts || []).some((id) => String(id?._id || id) === myId);
   const bookmarked = (pulse.bookmarks || []).some((id) => String(id?._id || id) === myId);
+
+  const previewUrl = useMemo(
+    () => extractFirstUrl(pulse.content || pulse.poll?.question || ""),
+    [pulse.content, pulse.poll?.question]
+  );
 
   const pollStats = useMemo(() => {
     if (pulse.type !== "poll" || !pulse.poll?.options) return null;
@@ -282,6 +303,51 @@ const PulseCard = ({
       toast.error(getErrorMessage(err, "Unable to delete Pulse."));
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const handleMuteAuthor = async () => {
+    if (muting || !authorId) return;
+    setMuting(true);
+    setMenuOpen(false);
+    try {
+      const res = await axios.post(
+        apiUrl(`/api/v1/pulse/mute/${authorId}`),
+        {},
+        { withCredentials: true }
+      );
+      if (res.data?.success) {
+        if (onMutedAuthor && res.data.muted) {
+          onMutedAuthor(authorId, author.username);
+        } else {
+          toast.success(res.data.message);
+        }
+      }
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Unable to mute author."));
+    } finally {
+      setMuting(false);
+    }
+  };
+
+  const handleReport = async (reason) => {
+    if (reporting) return;
+    setReporting(true);
+    try {
+      const res = await axios.post(
+        apiUrl(`/api/v1/pulse/${pulse._id}/report`),
+        { reason },
+        { withCredentials: true }
+      );
+      if (res.data?.success) {
+        toast.success(res.data.message);
+      }
+      setReportMode(false);
+      setMenuOpen(false);
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Unable to submit report."));
+    } finally {
+      setReporting(false);
     }
   };
 
@@ -451,7 +517,7 @@ const PulseCard = ({
                 )}
                 {pulse.type === "poll" && (
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/12 text-amber-400">
-                    Poll
+                    Poll{pollStats?.expired ? " · Ended" : ""}
                   </span>
                 )}
                 {pulse.replyPrivacy === "following" && (
@@ -463,46 +529,93 @@ const PulseCard = ({
               </div>
             </div>
 
-            {isOwner && (
-              <Popover open={menuOpen} onOpenChange={setMenuOpen}>
-                <PopoverTrigger asChild>
-                  <button
-                    type="button"
-                    className="size-7 rounded-full flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-2)] cursor-pointer outline-none"
-                    aria-label="Pulse options"
-                  >
-                    <MoreHorizontal className="size-4" />
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent
-                  align="end"
-                  className="w-36 p-1.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] shadow-xl"
+            <Popover
+              open={menuOpen}
+              onOpenChange={(open) => {
+                setMenuOpen(open);
+                if (!open) setReportMode(false);
+              }}
+            >
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  className="size-7 rounded-full flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-2)] cursor-pointer outline-none"
+                  aria-label="Pulse options"
                 >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditTitle(pulse.title || "");
-                      setEditContent(pulse.content || "");
-                      setEditing(true);
-                      setMenuOpen(false);
-                    }}
-                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[var(--foreground)] hover:bg-[var(--surface-2)] cursor-pointer"
-                  >
-                    <Pencil className="size-3.5" />
-                    <span>Edit</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleDelete}
-                    disabled={deleting}
-                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-rose-400 hover:bg-rose-500/10 cursor-pointer"
-                  >
-                    <Trash2 className="size-3.5" />
-                    <span>Delete</span>
-                  </button>
-                </PopoverContent>
-              </Popover>
-            )}
+                  <MoreHorizontal className="size-4" />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent
+                align="end"
+                className="w-44 p-1.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] shadow-xl"
+              >
+                {isOwner ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditTitle(pulse.title || "");
+                        setEditContent(pulse.content || "");
+                        setEditing(true);
+                        setMenuOpen(false);
+                      }}
+                      className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[var(--foreground)] hover:bg-[var(--surface-2)] cursor-pointer"
+                    >
+                      <Pencil className="size-3.5" />
+                      <span>Edit</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDelete}
+                      disabled={deleting}
+                      className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                    >
+                      <Trash2 className="size-3.5" />
+                      <span>Delete</span>
+                    </button>
+                  </>
+                ) : reportMode ? (
+                  <div className="space-y-0.5">
+                    <p className="px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+                      Report reason
+                    </p>
+                    {REPORT_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        disabled={reporting}
+                        onClick={() => handleReport(opt.id)}
+                        className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium text-[var(--foreground)] hover:bg-rose-500/10 hover:text-rose-400 cursor-pointer disabled:opacity-50"
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleMuteAuthor}
+                      disabled={muting}
+                      className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[var(--foreground)] hover:bg-[var(--surface-2)] cursor-pointer disabled:opacity-50"
+                    >
+                      <VolumeX className="size-3.5" />
+                      <span className="truncate">
+                        Mute @{author.username || "user"}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setReportMode(true)}
+                      className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                    >
+                      <Flag className="size-3.5" />
+                      <span>Report Pulse</span>
+                    </button>
+                  </>
+                )}
+              </PopoverContent>
+            </Popover>
           </div>
 
           {/* Body / Inline Editor */}
@@ -562,6 +675,9 @@ const PulseCard = ({
                   <RichText text={pulse.content} />
                 </p>
               )}
+
+              {/* Rich Link Preview Card (YouTube / GitHub / Articles) */}
+              {previewUrl && <LinkPreviewCard url={previewUrl} variant="pulse" />}
 
               {/* Interactive Poll */}
               {pulse.type === "poll" && pulse.poll && pollStats && (

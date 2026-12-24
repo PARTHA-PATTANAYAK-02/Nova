@@ -58,6 +58,8 @@ import { ErrorState, LoadingState } from "@/components/common/RequestState";
 import EmojiPicker from "./EmojiPicker";
 import StoryViewer from "@/components/feed/StoryViewer";
 import InChatPostCard from "./InChatPostCard";
+import LinkPreviewCard from "@/components/common/LinkPreviewCard";
+import { extractFirstUrl } from "@/lib/linkPreview";
 
 const extractPostId = (text) => {
   if (!text || typeof text !== "string") return null;
@@ -2129,10 +2131,25 @@ const Messages = ({
                               ) {
                                 return null;
                               }
+                              const previewUrl =
+                                msg.mediaType === "image" ||
+                                msg.mediaType === "video" ||
+                                msg.mediaType === "audio"
+                                  ? null
+                                  : extractFirstUrl(msg.message);
                               return (
-                                <p className="nova-msg__text">
-                                  {renderHighlightedText(msg.message, searchQuery)}
-                                </p>
+                                <>
+                                  <p className="nova-msg__text">
+                                    {renderHighlightedText(msg.message, searchQuery)}
+                                  </p>
+                                  {previewUrl && (
+                                    <LinkPreviewCard
+                                      url={previewUrl}
+                                      variant="chat"
+                                      isMine={isMine}
+                                    />
+                                  )}
+                                </>
                               );
                             }
                             return null;

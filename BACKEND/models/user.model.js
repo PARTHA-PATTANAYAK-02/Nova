@@ -33,6 +33,7 @@ const userSchema = new mongoose.Schema(
     whoCanMessage: { type: String, enum: ["everyone", "followers", "no_one"], default: "everyone" },
     taggingPrivacy: { type: String, enum: ["everyone", "following", "no_one"], default: "everyone" },
     blockedUsers: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+    pulseMutedUsers: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
   },
   { timestamps: true },
 );

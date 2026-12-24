@@ -8,10 +8,13 @@ import {
   editPulse,
   getPulseById,
   getPulseFeed,
+  getTrendingPulseTags,
   getUserPulses,
+  reportPulse,
   toggleBookmarkPulse,
   toggleLikePulse,
   toggleLikePulseReply,
+  toggleMutePulseAuthor,
   toggleRepostPulse,
   voteOnPulsePoll,
 } from "../controllers/pulse.controller.js";
@@ -20,6 +23,8 @@ const router = express.Router();
 
 router.get("/", isAuthenticated, getPulseFeed);
 router.post("/", isAuthenticated, createPulse);
+router.get("/trending-tags", isAuthenticated, getTrendingPulseTags);
+router.post("/mute/:userId", isAuthenticated, toggleMutePulseAuthor);
 router.get("/user/:id", isAuthenticated, getUserPulses);
 router.get("/:id", isAuthenticated, getPulseById);
 router.patch("/:id", isAuthenticated, editPulse);
@@ -28,6 +33,7 @@ router.delete("/:id", isAuthenticated, deletePulse);
 router.post("/:id/like", isAuthenticated, toggleLikePulse);
 router.post("/:id/repost", isAuthenticated, toggleRepostPulse);
 router.post("/:id/bookmark", isAuthenticated, toggleBookmarkPulse);
+router.post("/:id/report", isAuthenticated, reportPulse);
 router.post("/:id/poll/vote", isAuthenticated, voteOnPulsePoll);
 
 router.post("/:id/reply", isAuthenticated, createPulseReply);

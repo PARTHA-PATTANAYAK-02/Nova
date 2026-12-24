@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import React, { Suspense, lazy, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   Dialog,
   DialogContent,
@@ -33,7 +33,7 @@ import { TagIcon } from "@animateicons/react/lucide";
 import AnimatedIcon from "@/components/common/AnimatedIcon";
 import MentionAutocomplete, { useMentionAutocomplete } from "@/components/common/MentionAutocomplete";
 import VoiceDictationButton from "@/components/common/VoiceDictationButton";
-import PhotoEditorModal from "@/components/feed/PhotoEditorModal";
+const PhotoEditorModal = lazy(() => import("@/components/feed/PhotoEditorModal"));
 import ScheduleDateTimePicker from "@/components/feed/ScheduleDateTimePicker";
 import { toast } from "sonner";
 import axios from "axios";
@@ -2141,14 +2141,18 @@ const CreatePost = ({ open, setOpen, allowErrorRestore = false }) => {
       </Dialog>
 
       {/* ══════════════ IN-APP PHOTO EDITOR (FILTERS / ADJUST / CROP) ══════════════ */}
-      <PhotoEditorModal
-        isOpen={editorOpen && Boolean(currentMedia && !currentMedia.isVideo)}
-        onClose={() => setEditorOpen(false)}
-        imageUrl={currentMedia?.originalUrl || currentMedia?.url}
-        fileName={currentMedia?.name || "photo.jpg"}
-        initialEdit={currentMedia?.editSettings || null}
-        onApply={handleApplyPhotoEdit}
-      />
+      {editorOpen && Boolean(currentMedia && !currentMedia.isVideo) && (
+        <Suspense fallback={null}>
+          <PhotoEditorModal
+            isOpen
+            onClose={() => setEditorOpen(false)}
+            imageUrl={currentMedia?.originalUrl || currentMedia?.url}
+            fileName={currentMedia?.name || "photo.jpg"}
+            initialEdit={currentMedia?.editSettings || null}
+            onApply={handleApplyPhotoEdit}
+          />
+        </Suspense>
+      )}
     </>
   );
 };

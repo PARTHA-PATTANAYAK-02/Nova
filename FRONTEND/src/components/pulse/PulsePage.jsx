@@ -1,9 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useSelector } from "react-redux";
 import { useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
+import { toast } from "sonner";
 import {
   ArrowLeft,
+  ArrowUp,
   Flame,
+  Hash,
   Loader2,
   Search,
   Sparkles,
@@ -14,6 +18,7 @@ import PulseComposer from "@/components/pulse/PulseComposer";
 import PulseCard from "@/components/pulse/PulseCard";
 import { PULSE_TOPICS } from "@/components/pulse/pulseConstants";
 import { apiUrl } from "@/lib/api";
+import { getSocketInstance } from "@/redux/socketSlice";
 
 const FEED_TABS = [
   { id: "for_you", label: "For You", icon: Sparkles },
@@ -24,6 +29,9 @@ const FEED_TABS = [
 const PulsePage = () => {
   const { id: detailId } = useParams();
   const navigate = useNavigate();
+  const { user } = useSelector((s) => s.auth);
+  const myId = user?._id?.toString() || "";
+  const socketConnected = useSelector((s) => s.socketio?.socketConnected);
 
   const [tab, setTab] = useState("for_you");
   const [topic, setTopic] = useState("all");
@@ -32,6 +40,8 @@ const PulsePage = () => {
   const [searchQuery, setSearchQuery] = useState("");
 
   const [pulses, setPulses] = useState([]);
+  const [pendingPulses, setPendingPulses] = useState([]);
+  const [trendingTags, setTrendingTags] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
@@ -116,6 +126,114 @@ const PulsePage = () => {
     return () => window.clearTimeout(t);
   }, [searchInput]);
 
+  // Load trending Pulse hashtags (lightweight 2-min cached endpoint)
+  const loadTrendingTags = useCallback(() => {
+    if (detailId) return;
+    axios
+      .get(apiUrl("/api/v1/pulse/trending-tags"), { withCredentials: true })
+      .then((res) => {
+        if (res.data?.success) setTrendingTags(res.data.tags || []);
+      })
+      .catch(() => {});
+  }, [detailId]);
+
+  useEffect(() => {
+    loadTrendingTags();
+  }, [loadTrendingTags]);
+
+  // Clear pending live banner when feed filter changes
+  useEffect(() => {
+    setPendingPulses([]);
+  }, [tab, topic, searchQuery]);
+
+  // Real-time Socket.IO live feed for newPulse & pulseDeleted
+  useEffect(() => {
+    if (detailId) return undefined;
+    const socket = getSocketInstance();
+    if (!socket) return undefined;
+
+    const handleNewPulse = (incoming) => {
+      if (!incoming?._id) return;
+      const authorId = (incoming.author?._id || incoming.author)?.toString();
+      // Self-created Pulses are already prepended by handleCreated
+      if (authorId && authorId === myId) return;
+      if (topic !== "all" && incoming.topic !== topic) return;
+      if (searchQuery) return;
+      if (tab === "following") {
+        const followingIds = (user?.following || []).map((id) =>
+          (id?._id || id)?.toString()
+        );
+        if (!authorId || !followingIds.includes(authorId)) return;
+      }
+
+      setPendingPulses((prev) =>
+        prev.some((p) => p._id === incoming._id) ? prev : [incoming, ...prev]
+      );
+      if (incoming.hashtags?.length) loadTrendingTags();
+    };
+
+    const handlePulseDeleted = ({ pulseId } = {}) => {
+      if (!pulseId) return;
+      setPulses((prev) => prev.filter((p) => p._id !== pulseId));
+      setPendingPulses((prev) => prev.filter((p) => p._id !== pulseId));
+    };
+
+    socket.on("newPulse", handleNewPulse);
+    socket.on("pulseDeleted", handlePulseDeleted);
+    return () => {
+      socket.off("newPulse", handleNewPulse);
+      socket.off("pulseDeleted", handlePulseDeleted);
+    };
+  }, [detailId, myId, tab, topic, searchQuery, user?.following, socketConnected, loadTrendingTags]);
+
+  const handleRevealPending = () => {
+    setPulses((prev) => {
+      const fresh = pendingPulses.filter(
+        (p) => !prev.some((existing) => existing._id === p._id)
+      );
+      return [...fresh, ...prev];
+    });
+    setPendingPulses([]);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleTagClick = (tag) => {
+    setSearchOpen(true);
+    setSearchInput(`#${tag}`);
+    setSearchQuery(`#${tag}`);
+    if (window.scrollY > 280) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
+  const handleMutedAuthor = (authorId, authorUsername) => {
+    if (!authorId) return;
+    setPulses((prev) =>
+      prev.filter((p) => (p.author?._id || p.author)?.toString() !== authorId)
+    );
+    setPendingPulses((prev) =>
+      prev.filter((p) => (p.author?._id || p.author)?.toString() !== authorId)
+    );
+    toast.success(`Muted @${authorUsername || "user"} in Pulse`, {
+      action: {
+        label: "Undo",
+        onClick: async () => {
+          try {
+            await axios.post(
+              apiUrl(`/api/v1/pulse/mute/${authorId}`),
+              {},
+              { withCredentials: true }
+            );
+            loadFeed(1);
+            toast.success("Author unmuted.");
+          } catch {
+            toast.error("Unable to undo mute.");
+          }
+        },
+      },
+    });
+  };
+
   // Scroll gently back to top when switching feed tab or topic while scrolled down
   const handleSelectTab = (nextTab) => {
     setTab(nextTab);
@@ -132,8 +250,11 @@ const PulsePage = () => {
   };
 
   const handleCreated = (newPulse) => {
+    if (newPulse?.hashtags?.length) loadTrendingTags();
     if (topic === "all" || topic === newPulse.topic) {
-      setPulses((prev) => [newPulse, ...prev]);
+      setPulses((prev) =>
+        prev.some((p) => p._id === newPulse._id) ? prev : [newPulse, ...prev]
+      );
     } else {
       // Switch to the topic of the newly posted Pulse so user sees it right away
       handleSelectTopic(newPulse.topic);
@@ -311,6 +432,47 @@ const PulsePage = () => {
             })}
           </div>
 
+          {/* Trending Pulse Hashtags Strip */}
+          {trendingTags.length > 0 && !searchQuery && (
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar px-0.5 py-0.5">
+              <span className="inline-flex items-center gap-1 text-[10.5px] font-bold uppercase tracking-wider text-[var(--muted-foreground)] shrink-0">
+                <Flame className="size-3 text-amber-400" />
+                Trending
+              </span>
+              {trendingTags.map((item) => (
+                <button
+                  key={item.tag}
+                  type="button"
+                  onClick={() => handleTagClick(item.tag)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--surface)]/65 hover:bg-[var(--primary)]/12 border border-[var(--border)]/55 hover:border-[var(--primary)]/35 text-[11px] font-medium text-[var(--foreground)]/90 whitespace-nowrap transition-colors cursor-pointer shrink-0"
+                >
+                  <Hash className="size-3 text-[var(--primary)]" />
+                  <span>{item.tag}</span>
+                  <span className="text-[10px] text-[var(--muted-foreground)] tabular-nums">
+                    {item.count}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Live "New Pulses" Pill (appears without yanking scroll position) */}
+          {pendingPulses.length > 0 && (
+            <div className="flex justify-center">
+              <button
+                type="button"
+                onClick={handleRevealPending}
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-grad-btn text-white text-xs font-semibold shadow-lg shadow-[var(--primary)]/25 hover:brightness-110 active:scale-95 transition-all cursor-pointer animate-in fade-in slide-in-from-top-2 duration-200"
+              >
+                <ArrowUp className="size-3.5" />
+                <span>
+                  {pendingPulses.length} new{" "}
+                  {pendingPulses.length === 1 ? "Pulse" : "Pulses"}
+                </span>
+              </button>
+            </div>
+          )}
+
           {/* Feed List */}
           {loading ? (
             <div className="space-y-3">
@@ -367,6 +529,7 @@ const PulsePage = () => {
                   onUpdated={handleUpdated}
                   onDeleted={handleDeleted}
                   onTopicClick={(t) => setTopic(t)}
+                  onMutedAuthor={handleMutedAuthor}
                 />
               ))}
 

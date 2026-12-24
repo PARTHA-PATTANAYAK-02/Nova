@@ -90,14 +90,16 @@ const rtnSlice = createSlice({
       state.unreadCount = state.likeNotification.filter((item) => !item.read).length;
     },
     removeNotificationByMatch: (state, action) => {
-      const { actor, postId, type } = action.payload || {};
+      const { actor, postId, pulseId, type } = action.payload || {};
       state.likeNotification = state.likeNotification.filter((item) => {
         const itemActor = (item.userId || item.actor?._id || item.actor)?.toString();
         const itemPost = (item.postId?._id || item.postId)?.toString();
+        const itemPulse = (item.pulseId?._id || item.pulseId)?.toString();
         const matchActor = !actor || itemActor === actor.toString();
         const matchPost = !postId || itemPost === postId.toString();
+        const matchPulse = !pulseId || itemPulse === pulseId.toString();
         const matchType = !type || item.type === type;
-        return !(matchActor && matchPost && matchType);
+        return !(matchActor && matchPost && matchPulse && matchType);
       });
       state.unreadCount = state.likeNotification.filter((item) => !item.read).length;
     },

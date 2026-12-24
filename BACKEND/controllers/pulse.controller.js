@@ -7,11 +7,36 @@ import {
 } from "../models/pulse.model.js";
 import { PulseReply } from "../models/pulseReply.model.js";
 import { User } from "../models/user.model.js";
+import { Notification } from "../models/notification.model.js";
+import { getReceiverSocketIds, io } from "../socket/socket.js";
 import { createAndEmitNotification } from "../utils/notifications.js";
 
 const AUTHOR_SELECT = "username fullName profilePicture";
 const HASHTAG_RE = /#([\p{L}\p{M}\p{N}_]+)/gu;
 const MENTION_RE = /@([a-zA-Z0-9_.-]+)/g;
+const REPORT_REASONS = ["spam", "harassment", "hate", "misinformation", "other"];
+
+let trendingTagsCache = { data: null, expiresAt: 0 };
+
+function invalidateTrendingTagsCache() {
+  trendingTagsCache = { data: null, expiresAt: 0 };
+}
+
+async function removeAndEmitPulseNotification({ recipient, actor, type, pulseId }) {
+  try {
+    await Notification.deleteMany({ recipient, actor, type, pulseId });
+    const socketIds = getReceiverSocketIds(String(recipient));
+    for (const sid of socketIds) {
+      io.to(sid).emit("notificationRemoved", {
+        actor: String(actor),
+        pulseId: String(pulseId),
+        type,
+      });
+    }
+  } catch (err) {
+    console.error("removeAndEmitPulseNotification error:", err?.message || err);
+  }
+}
 
 function extractMentionUsernames(text = "") {
   const out = new Set();
@@ -177,6 +202,10 @@ export const createPulse = async (req, res) => {
     });
 
     await pulse.populate("author", AUTHOR_SELECT);
+    invalidateTrendingTagsCache();
+
+    // Real-time live feed broadcast for connected Pulse viewers
+    io.emit("newPulse", pulse);
 
     // Emit Pulse mention notifications asynchronously (skip self)
     const mentionNames = extractMentionUsernames(
@@ -225,6 +254,15 @@ export const getPulseFeed = async (req, res) => {
 
     const filter = {};
 
+    // Hide muted and blocked authors from this user's Pulse feed
+    const me = await User.findById(userId)
+      .select("following blockedUsers pulseMutedUsers")
+      .lean();
+    const excludedIds = [
+      ...(me?.blockedUsers || []),
+      ...(me?.pulseMutedUsers || []),
+    ].map((id) => String(id));
+
     if (topic !== "all" && PULSE_TOPICS.includes(topic)) {
       filter.topic = topic;
     }
@@ -249,8 +287,11 @@ export const getPulseFeed = async (req, res) => {
     }
 
     if (tab === "following") {
-      const me = await User.findById(userId).select("following").lean();
-      filter.author = { $in: [userId, ...(me?.following || [])] };
+      const excludedSet = new Set(excludedIds);
+      const allowedAuthors = [userId, ...(me?.following || [])].filter(
+        (id) => !excludedSet.has(String(id))
+      );
+      filter.author = { $in: allowedAuthors };
 
       const raw = await Pulse.find(filter)
         .sort({ createdAt: -1 })
@@ -266,6 +307,10 @@ export const getPulseFeed = async (req, res) => {
         page,
         hasMore,
       });
+    }
+
+    if (excludedIds.length > 0) {
+      filter.author = { $nin: excludedIds };
     }
 
     // For You & Trending: fetch a generous recent window, rank in JS (zero Mongo aggregation cost)
@@ -418,8 +463,11 @@ export const deletePulse = async (req, res) => {
 
     await Promise.all([
       PulseReply.deleteMany({ pulse: pulse._id }),
+      Notification.deleteMany({ pulseId: pulse._id }),
       Pulse.deleteOne({ _id: pulse._id }),
     ]);
+    invalidateTrendingTagsCache();
+    io.emit("pulseDeleted", { pulseId: String(pulse._id) });
 
     return res.status(200).json({
       success: true,
@@ -452,6 +500,13 @@ export const toggleLikePulse = async (req, res) => {
 
     if (!hasLiked && String(pulse.author) !== uid) {
       createAndEmitNotification({
+        recipient: pulse.author,
+        actor: req.id,
+        type: "pulse_like",
+        pulseId: pulse._id,
+      }).catch(() => {});
+    } else if (hasLiked && String(pulse.author) !== uid) {
+      removeAndEmitPulseNotification({
         recipient: pulse.author,
         actor: req.id,
         type: "pulse_like",
@@ -490,6 +545,13 @@ export const toggleRepostPulse = async (req, res) => {
 
     if (!hasReposted && String(pulse.author) !== uid) {
       createAndEmitNotification({
+        recipient: pulse.author,
+        actor: req.id,
+        type: "pulse_repost",
+        pulseId: pulse._id,
+      }).catch(() => {});
+    } else if (hasReposted && String(pulse.author) !== uid) {
+      removeAndEmitPulseNotification({
         recipient: pulse.author,
         actor: req.id,
         type: "pulse_repost",
@@ -648,7 +710,7 @@ export const createPulseReply = async (req, res) => {
     pulse.replyCount = (pulse.replyCount || 0) + 1;
     await pulse.save();
 
-    // Notify Pulse author (and parent reply author for nested replies)
+    // Notify Pulse author, parent reply author, and any @mentioned users (deduped)
     const notified = new Set([String(userId)]);
     if (!notified.has(String(pulse.author))) {
       notified.add(String(pulse.author));
@@ -659,12 +721,35 @@ export const createPulseReply = async (req, res) => {
         pulseId: pulse._id,
       }).catch(() => {});
     }
+    const notifyMentionsInReply = () => {
+      const mentionNames = extractMentionUsernames(content);
+      if (mentionNames.length === 0) return;
+      User.find({ username: { $in: mentionNames } })
+        .select("_id username")
+        .lean()
+        .then((mentionedUsers) => {
+          mentionedUsers.forEach((mu) => {
+            const muId = String(mu._id);
+            if (!notified.has(muId)) {
+              notified.add(muId);
+              createAndEmitNotification({
+                recipient: mu._id,
+                actor: userId,
+                type: "pulse_mention",
+                pulseId: pulse._id,
+              }).catch(() => {});
+            }
+          });
+        })
+        .catch(() => {});
+    };
     if (parentReplyId) {
       PulseReply.findById(parentReplyId)
         .select("author")
         .lean()
         .then((parentDoc) => {
           if (parentDoc?.author && !notified.has(String(parentDoc.author))) {
+            notified.add(String(parentDoc.author));
             createAndEmitNotification({
               recipient: parentDoc.author,
               actor: userId,
@@ -672,8 +757,11 @@ export const createPulseReply = async (req, res) => {
               pulseId: pulse._id,
             }).catch(() => {});
           }
+          notifyMentionsInReply();
         })
-        .catch(() => {});
+        .catch(() => notifyMentionsInReply());
+    } else {
+      notifyMentionsInReply();
     }
 
     return res.status(201).json({
@@ -705,6 +793,24 @@ export const toggleLikePulseReply = async (req, res) => {
       reply.likes.push(req.id);
     }
     await reply.save();
+
+    if (String(reply.author) !== uid) {
+      if (!hasLiked) {
+        createAndEmitNotification({
+          recipient: reply.author,
+          actor: req.id,
+          type: "pulse_like",
+          pulseId: reply.pulse,
+        }).catch(() => {});
+      } else {
+        removeAndEmitPulseNotification({
+          recipient: reply.author,
+          actor: req.id,
+          type: "pulse_like",
+          pulseId: reply.pulse,
+        }).catch(() => {});
+      }
+    }
 
     return res.status(200).json({
       success: true,
@@ -789,5 +895,121 @@ export const deletePulseReply = async (req, res) => {
   } catch (error) {
     console.error("deletePulseReply error:", error);
     return res.status(500).json({ success: false, message: "Unable to delete reply." });
+  }
+};
+
+/* ══════════════ TRENDING PULSE HASHTAGS (14-DAY WINDOW, 2-MIN CACHE) ══════════════ */
+export const getTrendingPulseTags = async (req, res) => {
+  try {
+    if (trendingTagsCache.data && Date.now() < trendingTagsCache.expiresAt) {
+      return res.status(200).json({ success: true, tags: trendingTagsCache.data });
+    }
+
+    const since = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000);
+    const recentPulses = await Pulse.find({
+      createdAt: { $gte: since },
+      hashtags: { $exists: true, $ne: [] },
+    })
+      .select("hashtags")
+      .limit(300)
+      .lean();
+
+    const counts = new Map();
+    for (const p of recentPulses) {
+      const unique = new Set(
+        (p.hashtags || []).map((t) => String(t).toLowerCase().trim()).filter(Boolean)
+      );
+      unique.forEach((tag) => counts.set(tag, (counts.get(tag) || 0) + 1));
+    }
+
+    const tags = Array.from(counts.entries())
+      .map(([tag, count]) => ({ tag, count }))
+      .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag))
+      .slice(0, 8);
+
+    trendingTagsCache = { data: tags, expiresAt: Date.now() + 2 * 60 * 1000 };
+    return res.status(200).json({ success: true, tags });
+  } catch (error) {
+    console.error("getTrendingPulseTags error:", error);
+    return res.status(500).json({ success: false, message: "Unable to load trending tags." });
+  }
+};
+
+/* ══════════════ REPORT PULSE ══════════════ */
+export const reportPulse = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!isValidObjectId(id)) {
+      return res.status(400).json({ success: false, message: "Invalid Pulse ID." });
+    }
+
+    const reason = REPORT_REASONS.includes(req.body.reason) ? req.body.reason : "other";
+    const details = String(req.body.details || "").trim().slice(0, 300);
+
+    const pulse = await Pulse.findById(id);
+    if (!pulse) {
+      return res.status(404).json({ success: false, message: "Pulse not found." });
+    }
+    if (String(pulse.author) === String(req.id)) {
+      return res.status(400).json({ success: false, message: "You cannot report your own Pulse." });
+    }
+
+    const alreadyReported = (pulse.reports || []).some(
+      (r) => String(r.user) === String(req.id)
+    );
+    if (alreadyReported) {
+      return res.status(200).json({
+        success: true,
+        alreadyReported: true,
+        message: "You've already reported this Pulse. Thanks for letting us know.",
+      });
+    }
+
+    pulse.reports.push({ user: req.id, reason, details });
+    await pulse.save();
+
+    return res.status(201).json({
+      success: true,
+      message: "Report submitted. Our team will review this Pulse.",
+    });
+  } catch (error) {
+    console.error("reportPulse error:", error);
+    return res.status(500).json({ success: false, message: "Unable to submit report." });
+  }
+};
+
+/* ══════════════ MUTE / UNMUTE AUTHOR IN PULSE ══════════════ */
+export const toggleMutePulseAuthor = async (req, res) => {
+  try {
+    const targetId = String(req.params.userId || "").trim();
+    if (!isValidObjectId(targetId)) {
+      return res.status(400).json({ success: false, message: "Invalid user ID." });
+    }
+    if (targetId === String(req.id)) {
+      return res.status(400).json({ success: false, message: "You cannot mute yourself." });
+    }
+
+    const me = await User.findById(req.id).select("pulseMutedUsers");
+    if (!me) {
+      return res.status(404).json({ success: false, message: "User not found." });
+    }
+
+    const list = me.pulseMutedUsers || [];
+    const isMuted = list.some((id) => String(id) === targetId);
+    me.pulseMutedUsers = isMuted
+      ? list.filter((id) => String(id) !== targetId)
+      : [...list, targetId];
+    await me.save();
+
+    return res.status(200).json({
+      success: true,
+      muted: !isMuted,
+      message: isMuted
+        ? "Author unmuted in Pulse."
+        : "Author muted from your Pulse feed.",
+    });
+  } catch (error) {
+    console.error("toggleMutePulseAuthor error:", error);
+    return res.status(500).json({ success: false, message: "Unable to update mute setting." });
   }
 };

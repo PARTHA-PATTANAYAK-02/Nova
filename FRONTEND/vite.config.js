@@ -123,6 +123,28 @@ export default defineConfig({
             if (id.includes("@radix-ui") || id.includes("cmdk")) {
               return "vendor-ui";
             }
+            if (
+              id.includes("framer-motion") ||
+              id.includes("motion-dom") ||
+              id.includes("motion-utils")
+            ) {
+              return "vendor-motion";
+            }
+            if (id.includes("qrcode")) {
+              return "vendor-qr";
+            }
+            if (
+              id.includes("axios") ||
+              id.includes("date-fns") ||
+              id.includes("sonner") ||
+              id.includes("react-hot-toast") ||
+              id.includes("next-themes") ||
+              id.includes("tailwind-merge") ||
+              id.includes("class-variance-authority") ||
+              id.includes("clsx")
+            ) {
+              return "vendor-utils";
+            }
             if (id.includes("socket.io-client")) {
               return "vendor-socket";
             }
