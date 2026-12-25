@@ -319,7 +319,7 @@ const CapsulesPage = () => {
   };
 
   return (
-    <div className="max-w-[820px] mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4">
+    <div className="w-full px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-4">
       {/* Header */}
       <header className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -416,7 +416,7 @@ const CapsulesPage = () => {
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
           {capsules.map((c) => {
             const themeStyle = CAPSULE_THEME_STYLES[c.theme] || CAPSULE_THEME_STYLES.cosmic;
             const countdown = formatCountdown(c.unlockAt, nowMs);

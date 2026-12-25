@@ -138,7 +138,7 @@ const AskPage = () => {
   };
 
   return (
-    <div className="max-w-[780px] mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4">
+    <div className="w-full px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-4">
       {/* Header */}
       <header className="flex items-start sm:items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -244,7 +244,7 @@ const AskPage = () => {
           </button>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-3.5 items-start">
           {asks.map((ask) => {
             const isReplying = activeId === ask._id;
             return (
