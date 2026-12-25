@@ -1152,12 +1152,12 @@ const Profile = () => {
             )}
 
             {!isLoggedInUserProfile && (
-              <div className="flex items-center gap-2 mt-2">
+              <div className="flex items-center justify-center sm:justify-start flex-wrap gap-2 mt-2">
                 <button
                   type="button"
                   onClick={handleFollowToggle}
                   disabled={followLoading}
-                  className={`nova-profile__follow-cta ${
+                  className={`nova-profile__follow-cta !m-0 !w-auto ${
                     isFollowing ? "is-following" : ""
                   }`}
                 >
@@ -1180,7 +1180,7 @@ const Profile = () => {
                     disabled={bellLoading}
                     aria-label={bellSubscribed ? "Turn off post & Pulse alerts" : "Notify on new posts & Pulses"}
                     title={bellSubscribed ? "Alerts ON (posts & Pulses)" : "Notify me on new posts & Pulses"}
-                    className={`h-9 px-3 rounded-xl border inline-flex items-center gap-1.5 text-xs font-semibold transition-all cursor-pointer active:scale-95 disabled:opacity-50 ${
+                    className={`px-3.5 py-[9px] rounded-full border inline-flex items-center gap-1.5 text-[12.5px] font-semibold leading-none transition-all cursor-pointer active:scale-95 disabled:opacity-50 ${
                       bellSubscribed
                         ? "bg-[var(--primary)]/18 border-[var(--primary)]/55 text-[var(--primary)] shadow-sm shadow-[var(--primary)]/20"
                         : "bg-[var(--surface-2)]/70 border-[var(--border)]/75 text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:border-[var(--primary)]/40"
@@ -1314,7 +1314,7 @@ const Profile = () => {
             <div className="max-w-xl mx-auto px-2 sm:px-0 py-4 space-y-3">
               {/* Compact Pulse Engagement Stats Bar */}
               {pulseStats && (
-                <div className="grid grid-cols-4 gap-2 p-2.5 rounded-2xl bg-[var(--surface)]/70 border border-[var(--border)]/60">
+                <div className="grid grid-cols-4 gap-1.5 sm:gap-2 p-2 sm:p-2.5 rounded-2xl bg-[var(--surface)]/70 border border-[var(--border)]/60">
                   {[
                     { label: "Pulses", value: pulseStats.totalPulses, icon: Zap },
                     { label: "Likes", value: pulseStats.totalLikes, icon: Heart },
@@ -1325,15 +1325,15 @@ const Profile = () => {
                     return (
                       <div
                         key={stat.label}
-                        className="flex flex-col items-center justify-center py-1 rounded-xl bg-[var(--surface-2)]/50"
+                        className="flex flex-col items-center justify-center py-1 px-0.5 rounded-xl bg-[var(--surface-2)]/50 min-w-0"
                       >
-                        <div className="flex items-center gap-1 text-[var(--foreground)]">
-                          <StatIcon className="size-3 text-[var(--primary)]" />
-                          <span className="text-sm font-bold tabular-nums">
+                        <div className="flex items-center gap-0.5 sm:gap-1 text-[var(--foreground)]">
+                          <StatIcon className="size-2.5 sm:size-3 text-[var(--primary)] shrink-0" />
+                          <span className="text-[12.5px] sm:text-sm font-bold tabular-nums leading-tight">
                             {stat.value}
                           </span>
                         </div>
-                        <span className="text-[10px] font-medium text-[var(--muted-foreground)]">
+                        <span className="text-[9.5px] sm:text-[10px] font-medium text-[var(--muted-foreground)] truncate max-w-full">
                           {stat.label}
                         </span>
                       </div>

@@ -119,7 +119,7 @@ const NovaAiWidget = () => {
             }}
             style={{ transformOrigin: "calc(100% - 24px) 100%" }}
             className="
-              fixed z-[10020] overflow-hidden will-change-transform
+              nova-ai-drawer fixed z-[10020] overflow-hidden will-change-transform
               inset-x-3 bottom-[calc(8.75rem+env(safe-area-inset-bottom,0px))] h-[min(68dvh,540px)]
               md:inset-x-auto md:right-6 md:bottom-[5.25rem] md:w-[390px] md:h-[min(72dvh,580px)]
               rounded-3xl border border-[var(--border)]
@@ -145,14 +145,15 @@ const NovaAiWidget = () => {
         whileTap={{ scale: 0.9 }}
         aria-label={open ? "Close Nova AI Assistant" : "Open Nova AI Assistant"}
         title={open ? "Close Nova AI" : "Ask Nova AI"}
-        className="
+        className={`
           fixed right-4 md:right-6 z-40
           bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] md:bottom-6
           group flex items-center justify-center
           size-12 rounded-full
           cursor-pointer outline-none
           focus-visible:ring-2 focus-visible:ring-cyan-400/60
-        "
+          ${open ? "" : "nova-hide-on-keyboard"}
+        `}
       >
         <AnimatePresence mode="wait" initial={false}>
           {open ? (

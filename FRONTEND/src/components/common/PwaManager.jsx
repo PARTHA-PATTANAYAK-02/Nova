@@ -327,7 +327,7 @@ const PwaManager = () => {
         <div
           role="dialog"
           aria-label="Enable Nova notifications"
-          className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] md:bottom-5 right-4 left-4 md:left-auto z-[9997] md:w-full md:max-w-sm animate-in fade-in slide-in-from-bottom-4 duration-300"
+          className="nova-hide-on-keyboard fixed bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] md:bottom-5 right-4 left-4 md:left-auto z-[9997] md:w-full md:max-w-sm animate-in fade-in slide-in-from-bottom-4 duration-300"
         >
           <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-[var(--surface)]/95 backdrop-blur-xl border border-[var(--primary)]/30 shadow-2xl shadow-black/35">
             <div className="flex items-center gap-3 min-w-0">
@@ -374,7 +374,7 @@ const PwaManager = () => {
         <div
           role="region"
           aria-label="Install Nova app"
-          className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] md:bottom-5 right-4 left-4 md:left-auto z-[9997] md:w-full md:max-w-sm animate-in fade-in slide-in-from-bottom-4 duration-300"
+          className="nova-hide-on-keyboard fixed bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] md:bottom-5 right-4 left-4 md:left-auto z-[9997] md:w-full md:max-w-sm animate-in fade-in slide-in-from-bottom-4 duration-300"
         >
           <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-[var(--surface)]/95 backdrop-blur-xl border border-[var(--border)] shadow-2xl shadow-black/30">
             <div className="flex items-center gap-3 min-w-0">
@@ -419,7 +419,7 @@ const PwaManager = () => {
         <div
           role="region"
           aria-label="Add Nova to Home Screen"
-          className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] left-4 right-4 z-[9997] animate-in fade-in slide-in-from-bottom-4 duration-300"
+          className="nova-hide-on-keyboard fixed bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] left-4 right-4 z-[9997] animate-in fade-in slide-in-from-bottom-4 duration-300"
         >
           <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-[var(--surface)]/95 backdrop-blur-xl border border-[var(--border)] shadow-2xl shadow-black/30">
             <div className="flex items-center gap-3 min-w-0">
