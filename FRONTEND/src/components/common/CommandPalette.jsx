@@ -28,6 +28,8 @@ import {
   Hash,
   X,
   Zap,
+  Hourglass,
+  MessageSquareHeart,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -316,6 +318,8 @@ const CommandPalette = () => {
                 { label: "Explore & Search", icon: Compass, path: "/explore", kw: "explore search discover" },
                 { label: "Reels", icon: Film, path: "/reels", kw: "reels videos shorts vertical" },
                 { label: "Nova Pulse", icon: Zap, path: "/pulse", kw: "pulse threads thoughts discussions polls text" },
+                { label: "Time Capsules", icon: Hourglass, path: "/capsules", kw: "time capsule future note lock sealed" },
+                { label: "Nova Ask", icon: MessageSquareHeart, path: "/ask", kw: "ask ama anonymous question inbox qna" },
                 { label: "Messages", icon: MessageCircle, path: "/chat", kw: "messages chat dm" },
                 { label: "Notifications", icon: Bell, path: "/notifications", kw: "notifications alerts" },
                 {

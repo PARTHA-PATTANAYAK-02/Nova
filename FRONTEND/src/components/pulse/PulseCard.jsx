@@ -706,6 +706,24 @@ const PulseCard = ({
             </div>
           ) : (
             <div className="mt-2.5 space-y-2">
+              {/* Embedded Nova Ask Q&A Card */}
+              {pulse.askCard?.question && (
+                <div className="rounded-2xl bg-gradient-to-br from-pink-500/14 via-purple-500/10 to-indigo-500/12 border border-pink-500/25 px-3.5 py-3 space-y-1">
+                  <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-pink-400">
+                    <span>ASK</span>
+                    <span className="opacity-50">·</span>
+                    <span>
+                      {pulse.askCard.isAnonymous
+                        ? "Anonymous"
+                        : `@${pulse.askCard.askerUsername || "user"}`}
+                    </span>
+                  </div>
+                  <p className="text-[14px] font-semibold text-[var(--foreground)] leading-snug whitespace-pre-wrap break-words">
+                    {pulse.askCard.question}
+                  </p>
+                </div>
+              )}
+
               {pulse.title && (
                 <h3
                   onClick={() => navigate(`/pulse/${pulse._id}`)}

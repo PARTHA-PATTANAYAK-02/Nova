@@ -13,8 +13,11 @@ import aiRoute from "./routes/ai.route.js";
 import noteRoute from "./routes/note.route.js";
 import pulseRoute from "./routes/pulse.route.js";
 import linkPreviewRoute from "./routes/linkPreview.route.js";
+import capsuleRoute from "./routes/capsule.route.js";
+import askRoute from "./routes/ask.route.js";
 import { removeLegacyStoryTtlIndex, startStoryCleanup } from "./utils/storyCleanup.js";
 import { startScheduledPostPublisher } from "./utils/scheduledPostPublisher.js";
+import { startCapsuleUnlockNotifier } from "./utils/capsuleUnlockNotifier.js";
 import { app, server } from "./socket/socket.js";
 
 const { server: serverConfig, client: clientConfig, runtime } = environment;
@@ -50,6 +53,8 @@ app.use("/api/v1/ai", aiRoute);
 app.use("/api/v1/note", noteRoute);
 app.use("/api/v1/pulse", pulseRoute);
 app.use("/api/v1/link-preview", linkPreviewRoute);
+app.use("/api/v1/capsule", capsuleRoute);
+app.use("/api/v1/ask", askRoute);
 
 const startServer = async () => {
   const databaseConnected = await connectDB();
@@ -62,6 +67,7 @@ const startServer = async () => {
   await removeLegacyStoryTtlIndex();
   startStoryCleanup();
   startScheduledPostPublisher();
+  startCapsuleUnlockNotifier();
   server.listen(serverConfig.port, serverConfig.host, () => {
     console.log(
       `Server listening at http://${serverConfig.host}:${serverConfig.port}`,

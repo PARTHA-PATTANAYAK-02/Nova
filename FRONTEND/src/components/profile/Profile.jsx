@@ -11,6 +11,7 @@ import {
   BellRing,
   Heart,
   MessageCircle,
+  MessageSquareHeart,
   Bookmark,
   Grid3x3,
   BookmarkCheck,
@@ -55,6 +56,7 @@ import {
   Zap,
 } from "lucide-react";
 import PulseCard from "@/components/pulse/PulseCard";
+import AskUserDialog from "@/components/ask/AskUserDialog";
 import {
   QrCodeIcon,
   UserPlusIcon,
@@ -504,6 +506,7 @@ const Profile = () => {
 
   const [bellSubscribed, setBellSubscribed] = useState(false);
   const [bellLoading, setBellLoading] = useState(false);
+  const [askDialogOpen, setAskDialogOpen] = useState(false);
 
   useEffect(() => {
     const targetId = userProfile?._id?.toString();
@@ -1196,6 +1199,16 @@ const Profile = () => {
                     <span>{bellSubscribed ? "Alerts On" : "Notify"}</span>
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={() => setAskDialogOpen(true)}
+                  aria-label="Ask a question"
+                  title={`Ask @${userProfile?.username || "user"} (public or anonymous)`}
+                  className="px-3.5 py-[9px] rounded-full border bg-pink-500/12 border-pink-500/35 text-pink-400 hover:bg-pink-500/20 inline-flex items-center gap-1.5 text-[12.5px] font-semibold leading-none transition-all cursor-pointer active:scale-95"
+                >
+                  <MessageSquareHeart className="size-3.5" />
+                  <span>Ask</span>
+                </button>
               </div>
             )}
           </div>
@@ -2387,6 +2400,14 @@ const Profile = () => {
         avatar={userProfile?.profilePicture}
         type="profile"
       />
+
+      {!isLoggedInUserProfile && (
+        <AskUserDialog
+          open={askDialogOpen}
+          onOpenChange={setAskDialogOpen}
+          targetUser={userProfile}
+        />
+      )}
 
       {/* ══════════════ PROFILE STORY CARD MODAL ══════════════ */}
       <StoryCardModal

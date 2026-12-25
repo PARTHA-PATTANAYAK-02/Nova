@@ -359,6 +359,34 @@ const buildSocketNotificationCopy = (notification) => {
         url: pulseId ? `/pulse/${pulseId}` : "/pulse",
         tag: `nova-new-pulse-${pulseId || actorId || "pulse"}`,
       };
+    case "capsule_received":
+      return {
+        title: "Sealed Time Capsule",
+        body: `${actorName} sent you a locked Time Capsule`,
+        url: "/capsules",
+        tag: `nova-capsule-recv-${actorId || "capsule"}`,
+      };
+    case "capsule_unlocked":
+      return {
+        title: "Time Capsule Unlocked!",
+        body: "Your sealed Time Capsule is ready to open",
+        url: "/capsules",
+        tag: "nova-capsule-unlock",
+      };
+    case "ask_received":
+      return {
+        title: "New Question on Nova Ask",
+        body: `${actorName} asked you a question`,
+        url: "/ask",
+        tag: "nova-ask-recv",
+      };
+    case "ask_answered":
+      return {
+        title: "Your Question Was Answered",
+        body: `${actorName} answered your question on Pulse`,
+        url: pulseId ? `/pulse/${pulseId}` : "/pulse",
+        tag: `nova-ask-ans-${pulseId || "ask"}`,
+      };
     default:
       return {
         title: "Nova",

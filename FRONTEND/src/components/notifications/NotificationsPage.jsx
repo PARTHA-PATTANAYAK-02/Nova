@@ -3,6 +3,8 @@ import {
   Loader2,
   Inbox,
   Calendar,
+  Hourglass,
+  MessageSquareHeart,
   Tag,
   Users,
   Zap,
@@ -189,6 +191,18 @@ const NotificationsPage = () => {
   };
 
   const handleItemClick = (n) => {
+    if (n.type === "ask_received") {
+      navigate("/ask");
+      return;
+    }
+    if (n.type === "ask_answered") {
+      navigate(n.pulseId ? `/pulse/${n.pulseId}` : "/pulse");
+      return;
+    }
+    if (n.type === "capsule_received" || n.type === "capsule_unlocked") {
+      navigate("/capsules");
+      return;
+    }
     if (n.type?.startsWith("pulse_") || n.type === "new_pulse") {
       navigate(n.pulseId ? `/pulse/${n.pulseId}` : "/pulse");
       return;
@@ -269,6 +283,12 @@ const NotificationsPage = () => {
         return <AnimatedIcon icon={BellRingIcon} size={13} className="text-[var(--primary)]" />;
       case "new_pulse":
         return <Zap size={13} className="text-[var(--primary)]" />;
+      case "capsule_received":
+      case "capsule_unlocked":
+        return <Hourglass size={13} className="text-amber-400" />;
+      case "ask_received":
+      case "ask_answered":
+        return <MessageSquareHeart size={13} className="text-pink-400" />;
       default:
         return (
           <AnimatedIcon
@@ -308,6 +328,16 @@ const NotificationsPage = () => {
         return "shared a new post";
       case "new_pulse":
         return "posted a new Pulse";
+      case "capsule_received":
+        return "sent you a sealed Time Capsule";
+      case "capsule_unlocked":
+        return "Time Capsule is ready to open!";
+      case "ask_received":
+        return n.anonymous
+          ? "anonymously asked you a question"
+          : "asked you a question";
+      case "ask_answered":
+        return "answered your question on Pulse";
       default:
         return "interacted with you";
     }

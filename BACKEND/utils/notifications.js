@@ -10,6 +10,9 @@ export const createAndEmitNotification = async ({
   type,
   postId,
   pulseId,
+  capsuleId,
+  askId,
+  anonymous = false,
   messageId,
   conversationId,
 }) => {
@@ -17,6 +20,8 @@ export const createAndEmitNotification = async ({
   if (messageId) notificationQuery.messageId = messageId;
   if (postId) notificationQuery.postId = postId;
   if (pulseId) notificationQuery.pulseId = pulseId;
+  if (capsuleId) notificationQuery.capsuleId = capsuleId;
+  if (askId) notificationQuery.askId = askId;
   if (conversationId) notificationQuery.conversationId = conversationId;
 
   // Reuse the same DB document for repeat actions (e.g. liking the same post
@@ -47,6 +52,9 @@ export const createAndEmitNotification = async ({
       type,
       postId,
       pulseId,
+      capsuleId,
+      askId,
+      anonymous: Boolean(anonymous),
       messageId,
       conversationId,
       modalDismissed: false,
@@ -70,14 +78,22 @@ export const createAndEmitNotification = async ({
     } catch {}
   }
 
+  // Strictly mask actor identity for anonymous Ask notifications!
+  const safeActorDetails = anonymous
+    ? { username: "anonymous", fullName: "Someone", profilePicture: "" }
+    : actorDetails;
+
   const payload = {
     _id: notification._id,
     notificationId: notification._id,
     type,
-    userId: actor,
-    userDetails: actorDetails,
+    userId: anonymous ? null : actor,
+    userDetails: safeActorDetails,
     postId,
     pulseId,
+    capsuleId,
+    askId,
+    anonymous: Boolean(anonymous),
     post: postDetails,
     messageId,
     conversationId,
@@ -91,14 +107,18 @@ export const createAndEmitNotification = async ({
   }
 
   // Trigger Web Push asynchronously so API responses & sockets stay instant.
-  // Skip self-notifications just in case.
-  if (recipient?.toString?.() !== actor?.toString?.()) {
+  // Skip self-notifications except for unlocked self Time Capsules!
+  if (
+    recipient?.toString?.() !== actor?.toString?.() ||
+    type === "capsule_unlocked"
+  ) {
     sendNotificationPush({
       recipient,
-      actorDetails,
+      actorDetails: safeActorDetails,
       type,
       postId,
       pulseId,
+      capsuleId,
       conversationId,
       notificationId: notification._id,
     }).catch((err) => {

@@ -86,21 +86,29 @@ export const getNotifications = async (req, res) => {
   }
 };
 
-const formatNotification = (notification) => ({
-  _id: notification._id,
-  notificationId: notification._id,
-  type: notification.type,
-  userId: notification.actor?._id,
-  userDetails: notification.actor,
-  postId: notification.postId?._id || notification.postId,
-  pulseId: notification.pulseId?._id || notification.pulseId,
-  post: notification.postId,
-  messageId: notification.messageId,
-  conversationId: notification.conversationId,
-  read: notification.read,
-  modalDismissed: Boolean(notification.modalDismissed),
-  createdAt: notification.createdAt,
-});
+const formatNotification = (notification) => {
+  const isAnon = Boolean(notification.anonymous);
+  return {
+    _id: notification._id,
+    notificationId: notification._id,
+    type: notification.type,
+    userId: isAnon ? null : notification.actor?._id,
+    userDetails: isAnon
+      ? { username: "anonymous", fullName: "Someone", profilePicture: "" }
+      : notification.actor,
+    postId: notification.postId?._id || notification.postId,
+    pulseId: notification.pulseId?._id || notification.pulseId,
+    capsuleId: notification.capsuleId?._id || notification.capsuleId,
+    askId: notification.askId?._id || notification.askId,
+    anonymous: isAnon,
+    post: notification.postId,
+    messageId: notification.messageId,
+    conversationId: notification.conversationId,
+    read: notification.read,
+    modalDismissed: Boolean(notification.modalDismissed),
+    createdAt: notification.createdAt,
+  };
+};
 
 export const markNotificationsRead = async (req, res) => {
   try {

@@ -40,6 +40,8 @@ const PostDetailPage = lazy(() => import("@/components/feed/PostDetailPage"));
 const HashtagExplorePage = lazy(() => import("@/components/feed/HashtagExplorePage"));
 const ReelsPage = lazy(() => import("@/components/feed/ReelsPage"));
 const PulsePage = lazy(() => import("@/components/pulse/PulsePage"));
+const CapsulesPage = lazy(() => import("@/components/capsules/CapsulesPage"));
+const AskPage = lazy(() => import("@/components/ask/AskPage"));
 const NotificationsPage = lazy(() => import("@/components/notifications/NotificationsPage"));
 const SettingsPage = lazy(() => import("@/components/settings/SettingsPage"));
 
@@ -157,6 +159,26 @@ const browserRouter = createBrowserRouter([
           <ProtectedRoutes>
             <RouteSuspense>
               <PulsePage />
+            </RouteSuspense>
+          </ProtectedRoutes>
+        ),
+      },
+      {
+        path: "/capsules",
+        element: (
+          <ProtectedRoutes>
+            <RouteSuspense>
+              <CapsulesPage />
+            </RouteSuspense>
+          </ProtectedRoutes>
+        ),
+      },
+      {
+        path: "/ask",
+        element: (
+          <ProtectedRoutes>
+            <RouteSuspense>
+              <AskPage />
             </RouteSuspense>
           </ProtectedRoutes>
         ),

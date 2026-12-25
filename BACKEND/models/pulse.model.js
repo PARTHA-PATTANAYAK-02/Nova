@@ -97,6 +97,11 @@ const pulseSchema = new mongoose.Schema(
       default: null,
       index: true,
     },
+    askCard: {
+      question: { type: String, trim: true, maxlength: 300, default: "" },
+      isAnonymous: { type: Boolean, default: true },
+      askerUsername: { type: String, trim: true, default: "" },
+    },
     reports: [
       {
         user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },

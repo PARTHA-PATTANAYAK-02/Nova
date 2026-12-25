@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Film, Zap } from "lucide-react";
+import { Film, Hourglass, MessageSquareHeart, Zap } from "lucide-react";
 import {
   HouseIcon,
   SearchIcon,
@@ -38,6 +38,8 @@ const ROUTE_PREFETCHERS = {
   explore: () => import("@/components/search/SearchPage"),
   reels: () => import("@/components/feed/ReelsPage"),
   pulse: () => import("@/components/pulse/PulsePage"),
+  capsules: () => import("@/components/capsules/CapsulesPage"),
+  ask: () => import("@/components/ask/AskPage"),
   chat: () => import("@/components/chat/ChatPage"),
   notif: () => import("@/components/notifications/NotificationsPage"),
   settings: () => import("@/components/settings/SettingsPage"),
@@ -232,10 +234,26 @@ const LeftSidebar = () => {
                           ? "shared a new post"
                           : n.type === "new_pulse"
                             ? "posted a new Pulse"
-                            : "liked your post";
+                            : n.type === "capsule_received"
+                              ? "sent you a sealed Time Capsule"
+                              : n.type === "capsule_unlocked"
+                                ? "Time Capsule is ready to open!"
+                                : n.type === "ask_received"
+                                  ? n.anonymous
+                                    ? "anonymously asked you a question"
+                                    : "asked you a question"
+                                  : n.type === "ask_answered"
+                                    ? "answered your question on Pulse"
+                                    : "liked your post";
 
   const handleNotificationClick = (n) => {
-    if (n.type?.startsWith("pulse_") || n.type === "new_pulse") {
+    if (n.type === "ask_received") {
+      navigate("/ask");
+    } else if (n.type === "ask_answered") {
+      navigate(n.pulseId ? `/pulse/${n.pulseId}` : "/pulse");
+    } else if (n.type === "capsule_received" || n.type === "capsule_unlocked") {
+      navigate("/capsules");
+    } else if (n.type?.startsWith("pulse_") || n.type === "new_pulse") {
       navigate(n.pulseId ? `/pulse/${n.pulseId}` : "/pulse");
     } else if (n.type === "message") {
       navigate("/chat", { state: { user: n.userDetails } });
@@ -287,6 +305,22 @@ const LeftSidebar = () => {
       path: "/pulse",
       isActiveOverride: () => location.pathname.startsWith("/pulse"),
       action: () => navigate("/pulse"),
+    },
+    {
+      icon: <Hourglass className="size-[19px]" strokeWidth={2} />,
+      text: "Capsules",
+      path: "/capsules",
+      prefetch: "capsules",
+      isActiveOverride: () => location.pathname.startsWith("/capsules"),
+      action: () => navigate("/capsules"),
+    },
+    {
+      icon: <MessageSquareHeart className="size-[19px]" strokeWidth={2} />,
+      text: "Ask",
+      path: "/ask",
+      prefetch: "ask",
+      isActiveOverride: () => location.pathname.startsWith("/ask"),
+      action: () => navigate("/ask"),
     },
     {
       kind: "chat",

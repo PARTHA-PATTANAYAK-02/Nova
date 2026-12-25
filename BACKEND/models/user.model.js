@@ -35,6 +35,7 @@ const userSchema = new mongoose.Schema(
     blockedUsers: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
     pulseMutedUsers: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
     notifyFromUsers: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+    allowAsk: { type: Boolean, default: true },
   },
   { timestamps: true },
 );
