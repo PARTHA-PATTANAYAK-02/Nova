@@ -87,6 +87,16 @@ const pulseSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    isQuote: {
+      type: Boolean,
+      default: false,
+    },
+    quotedPulse: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Pulse",
+      default: null,
+      index: true,
+    },
     reports: [
       {
         user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },

@@ -23,6 +23,7 @@ import {
   promoteToAdmin,
   demoteAdmin,
   deleteConversation,
+  updateDisappearingTimer,
 } from "../controllers/message.controller.js";
 
 const router = express.Router();
@@ -51,6 +52,7 @@ router
   .delete(isAuthenticated, clearConversationMessages)
   .post(isAuthenticated, clearConversationMessages);
 router.route("/conversation/:id").delete(isAuthenticated, deleteConversation);
+router.route("/disappearing/:id").patch(isAuthenticated, updateDisappearingTimer);
 router.route("/pin/:userId/:messageId").post(isAuthenticated, togglePinMessage);
 router.route("/star/:id").post(isAuthenticated, toggleStarMessage);
 router.route("/starred").get(isAuthenticated, getStarredMessages);

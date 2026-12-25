@@ -15,6 +15,14 @@ import {
 } from "../utils/notifications.js";
 
 const AUTHOR_SELECT = "username fullName profilePicture";
+const PULSE_POPULATE = [
+  { path: "author", select: AUTHOR_SELECT },
+  {
+    path: "quotedPulse",
+    select: "author type title content topic poll replyCount likes reposts createdAt",
+    populate: { path: "author", select: AUTHOR_SELECT },
+  },
+];
 const HASHTAG_RE = /#([\p{L}\p{M}\p{N}_]+)/gu;
 const MENTION_RE = /@([a-zA-Z0-9_.-]+)/g;
 const REPORT_REASONS = ["spam", "harassment", "hate", "misinformation", "other"];
@@ -193,6 +201,22 @@ export const createPulse = async (req, res) => {
       `${title} ${content} ${poll?.question || ""}`
     );
 
+    // Optional Quote Pulse (flattened to 1 level so quotes never recursively nest)
+    let quotedPulseId = null;
+    let quotedPulseAuthorId = null;
+    const rawQuotedId = req.body.quotedPulseId ? String(req.body.quotedPulseId).trim() : "";
+    if (rawQuotedId) {
+      if (!isValidObjectId(rawQuotedId)) {
+        return res.status(400).json({ success: false, message: "Invalid quoted Pulse ID." });
+      }
+      const target = await Pulse.findById(rawQuotedId).select("_id author quotedPulse").lean();
+      if (!target) {
+        return res.status(404).json({ success: false, message: "Original Pulse not found." });
+      }
+      quotedPulseId = target.quotedPulse || target._id;
+      quotedPulseAuthorId = target.author;
+    }
+
     const pulse = await Pulse.create({
       author: authorId,
       type,
@@ -202,10 +226,28 @@ export const createPulse = async (req, res) => {
       hashtags,
       poll,
       replyPrivacy,
+      isQuote: Boolean(quotedPulseId),
+      quotedPulse: quotedPulseId,
     });
 
-    await pulse.populate("author", AUTHOR_SELECT);
+    await pulse.populate(PULSE_POPULATE);
     invalidateTrendingTagsCache();
+
+    // Count quote toward original Pulse's reposts & notify original author (skip self)
+    if (quotedPulseId) {
+      Pulse.updateOne(
+        { _id: quotedPulseId },
+        { $addToSet: { reposts: authorId } }
+      ).catch(() => {});
+      if (quotedPulseAuthorId && String(quotedPulseAuthorId) !== String(authorId)) {
+        createAndEmitNotification({
+          recipient: quotedPulseAuthorId,
+          actor: authorId,
+          type: "pulse_repost",
+          pulseId: quotedPulseId,
+        }).catch(() => {});
+      }
+    }
 
     // Real-time live feed broadcast for connected Pulse viewers
     io.emit("newPulse", pulse);
@@ -321,7 +363,7 @@ export const getPulseFeed = async (req, res) => {
         .sort({ createdAt: -1 })
         .skip((page - 1) * limit)
         .limit(limit + 1)
-        .populate("author", AUTHOR_SELECT)
+        .populate(PULSE_POPULATE)
         .lean();
 
       const hasMore = raw.length > limit;
@@ -341,7 +383,7 @@ export const getPulseFeed = async (req, res) => {
     const pool = await Pulse.find(filter)
       .sort({ createdAt: -1 })
       .limit(120)
-      .populate("author", AUTHOR_SELECT)
+      .populate(PULSE_POPULATE)
       .lean();
 
     const mode = tab === "trending" ? "trending" : "for_you";
@@ -371,7 +413,7 @@ export const getPulseById = async (req, res) => {
       return res.status(400).json({ success: false, message: "Invalid Pulse ID." });
     }
 
-    const pulse = await Pulse.findById(id).populate("author", AUTHOR_SELECT).lean();
+    const pulse = await Pulse.findById(id).populate(PULSE_POPULATE).lean();
     if (!pulse) {
       return res.status(404).json({ success: false, message: "Pulse not found." });
     }
@@ -456,7 +498,7 @@ export const editPulse = async (req, res) => {
     );
     pulse.editedAt = new Date();
     await pulse.save();
-    await pulse.populate("author", AUTHOR_SELECT);
+    await pulse.populate(PULSE_POPULATE);
 
     return res.status(200).json({
       success: true,
@@ -853,7 +895,7 @@ export const getSavedPulses = async (req, res) => {
     const pulses = await Pulse.find({ bookmarks: req.id })
       .sort({ createdAt: -1 })
       .limit(100)
-      .populate("author", AUTHOR_SELECT)
+      .populate(PULSE_POPULATE)
       .lean();
 
     return res.status(200).json({
@@ -895,7 +937,7 @@ export const getUserPulses = async (req, res) => {
     const authoredPulses = await Pulse.find({ author: targetUserId })
       .sort({ createdAt: -1 })
       .limit(100)
-      .populate("author", AUTHOR_SELECT)
+      .populate(PULSE_POPULATE)
       .lean();
 
     const stats = authoredPulses.reduce(
@@ -946,7 +988,7 @@ export const getUserPulses = async (req, res) => {
       const likedPulses = await Pulse.find({ likes: targetUserId })
         .sort({ createdAt: -1 })
         .limit(50)
-        .populate("author", AUTHOR_SELECT)
+        .populate(PULSE_POPULATE)
         .lean();
 
       return res.status(200).json({

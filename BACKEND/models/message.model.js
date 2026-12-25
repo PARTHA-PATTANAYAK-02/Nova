@@ -113,10 +113,19 @@ const messageSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    expiresAt: {
+      type: Date,
+      default: null,
+    },
   },
   { timestamps: true },
 );
 
 messageSchema.index({ senderId: 1, receiverId: 1, createdAt: -1 });
 messageSchema.index({ conversationId: 1, createdAt: -1 });
+// MongoDB TTL index: auto-delete disappearing messages once expiresAt passes
+messageSchema.index(
+  { expiresAt: 1 },
+  { expireAfterSeconds: 0, partialFilterExpression: { expiresAt: { $type: "date" } } },
+);
 export const Message = mongoose.model("Message", messageSchema);

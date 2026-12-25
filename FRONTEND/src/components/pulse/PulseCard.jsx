@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { toast } from "sonner";
 import {
+  BarChart2,
   Bookmark,
   Check,
   Clock,
@@ -15,9 +16,11 @@ import {
   MessageCircle,
   MoreHorizontal,
   Pencil,
+  Quote,
   Repeat2,
   Send,
   Share2,
+  Sparkles,
   Trash2,
   VolumeX,
   X,
@@ -34,6 +37,7 @@ import MentionAutocomplete, {
   useMentionAutocomplete,
 } from "@/components/common/MentionAutocomplete";
 import SharePulseDialog from "@/components/pulse/SharePulseDialog";
+import QuotePulseDialog from "@/components/pulse/QuotePulseDialog";
 import { extractFirstUrl } from "@/lib/linkPreview";
 import { apiUrl } from "@/lib/api";
 import { fmtCount, getDisplayName, getErrorMessage } from "@/lib/utils";
@@ -147,6 +151,7 @@ const PulseCard = ({
   onDeleted,
   onTopicClick,
   onMutedAuthor,
+  onQuoteCreated,
   defaultExpandReplies = false,
 }) => {
   const navigate = useNavigate();
@@ -175,7 +180,43 @@ const PulseCard = ({
   const [replyTarget, setReplyTarget] = useState(null); // top-level reply being replied to
   const [replySending, setReplySending] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [repostMenuOpen, setRepostMenuOpen] = useState(false);
+  const [quoteOpen, setQuoteOpen] = useState(false);
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  const [summaryLoading, setSummaryLoading] = useState(false);
+  const [aiSummary, setAiSummary] = useState("");
   const replyInputRef = useRef(null);
+
+  const canSummarize =
+    pulse.type === "discussion" || (pulse.replyCount || 0) >= 3;
+
+  const handleToggleSummary = async () => {
+    if (summaryOpen) {
+      setSummaryOpen(false);
+      return;
+    }
+    setSummaryOpen(true);
+    if (aiSummary || summaryLoading) return;
+    setSummaryLoading(true);
+    try {
+      const res = await axios.post(
+        apiUrl("/api/v1/ai/pulse/summarize"),
+        { pulseId: pulse._id },
+        { withCredentials: true }
+      );
+      if (res.data?.success && res.data.summary) {
+        setAiSummary(res.data.summary);
+      } else {
+        setSummaryOpen(false);
+        toast.error("Couldn't generate summary right now.");
+      }
+    } catch (err) {
+      setSummaryOpen(false);
+      toast.error(getErrorMessage(err, "Couldn't summarize this thread right now."));
+    } finally {
+      setSummaryLoading(false);
+    }
+  };
 
   const replyMention = useMentionAutocomplete({
     value: replyText,
@@ -683,6 +724,59 @@ const PulseCard = ({
               {/* Rich Link Preview Card (YouTube / GitHub / Articles) */}
               {previewUrl && <LinkPreviewCard url={previewUrl} variant="pulse" />}
 
+              {/* Embedded Quoted Pulse Card (X / Threads style) */}
+              {pulse.isQuote &&
+                (pulse.quotedPulse ? (
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/pulse/${pulse.quotedPulse._id}`)}
+                    className="w-full text-left mt-2 rounded-2xl border border-[var(--border)]/75 bg-[var(--surface-2)]/45 hover:bg-[var(--surface-2)]/75 hover:border-[var(--primary)]/40 p-3 space-y-1.5 transition-all cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Avatar className="size-5 shrink-0 ring-1 ring-[var(--border)]">
+                        <AvatarImage src={pulse.quotedPulse.author?.profilePicture} />
+                        <AvatarFallback className="text-[9px] font-bold">
+                          {getDisplayName(pulse.quotedPulse.author, "U").charAt(0).toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
+                      <span className="text-xs font-semibold text-[var(--foreground)] truncate">
+                        {getDisplayName(pulse.quotedPulse.author, "User")}
+                      </span>
+                      {pulse.quotedPulse.author?.username && (
+                        <span className="text-[11px] text-[var(--muted-foreground)] truncate">
+                          @{pulse.quotedPulse.author.username}
+                        </span>
+                      )}
+                      <span className="text-[10.5px] text-[var(--muted-foreground)]/75 shrink-0">
+                        · {formatShortTime(pulse.quotedPulse.createdAt)}
+                      </span>
+                    </div>
+                    {pulse.quotedPulse.title && (
+                      <p className="text-[13px] font-bold text-[var(--foreground)] leading-snug line-clamp-2">
+                        {pulse.quotedPulse.title}
+                      </p>
+                    )}
+                    {pulse.quotedPulse.content && (
+                      <p className="text-[12.5px] text-[var(--foreground)]/88 leading-relaxed line-clamp-4 whitespace-pre-wrap break-words">
+                        <RichText text={pulse.quotedPulse.content} />
+                      </p>
+                    )}
+                    {pulse.quotedPulse.type === "poll" && pulse.quotedPulse.poll?.question && (
+                      <p className="text-[12.5px] font-semibold text-[var(--foreground)]/90 flex items-center gap-1.5">
+                        <BarChart2 className="size-3.5 text-amber-400 shrink-0" />
+                        <span className="line-clamp-2">{pulse.quotedPulse.poll.question}</span>
+                      </p>
+                    )}
+                    <div className="flex items-center gap-2 text-[10px] font-semibold text-[var(--primary)]">
+                      <span>#{PULSE_TOPIC_LABELS[pulse.quotedPulse.topic] || "General"}</span>
+                    </div>
+                  </button>
+                ) : (
+                  <div className="mt-2 rounded-2xl border border-dashed border-[var(--border)]/70 bg-[var(--surface-2)]/30 px-3 py-2.5 text-xs text-[var(--muted-foreground)] italic">
+                    Original Pulse is no longer available.
+                  </div>
+                ))}
+
               {/* Interactive Poll */}
               {pulse.type === "poll" && pulse.poll && pollStats && (
                 <div className="pt-1 space-y-2">
@@ -791,19 +885,52 @@ const PulseCard = ({
                 <span>{fmtCount(pulse.replyCount || 0)}</span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => handleToggle("repost")}
-                className={`inline-flex items-center gap-1.5 text-[12px] font-medium cursor-pointer transition-colors active:scale-90 ${
-                  reposted
-                    ? "text-emerald-400"
-                    : "text-[var(--muted-foreground)] hover:text-emerald-400"
-                }`}
-                aria-label="Repost Pulse"
-              >
-                <Repeat2 className="size-4" />
-                <span>{fmtCount(pulse.reposts?.length || 0)}</span>
-              </button>
+              <Popover open={repostMenuOpen} onOpenChange={setRepostMenuOpen}>
+                <PopoverTrigger asChild>
+                  <button
+                    type="button"
+                    className={`inline-flex items-center gap-1.5 text-[12px] font-medium cursor-pointer transition-colors active:scale-90 outline-none ${
+                      reposted
+                        ? "text-emerald-400"
+                        : "text-[var(--muted-foreground)] hover:text-emerald-400"
+                    }`}
+                    aria-label="Repost or quote Pulse"
+                  >
+                    <Repeat2 className="size-4" />
+                    <span>{fmtCount(pulse.reposts?.length || 0)}</span>
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent
+                  align="start"
+                  side="top"
+                  className="w-40 p-1.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] shadow-xl"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRepostMenuOpen(false);
+                      handleToggle("repost");
+                    }}
+                    className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium hover:bg-[var(--surface-2)] cursor-pointer ${
+                      reposted ? "text-emerald-400" : "text-[var(--foreground)]"
+                    }`}
+                  >
+                    <Repeat2 className="size-3.5" />
+                    <span>{reposted ? "Undo Repost" : "Repost"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRepostMenuOpen(false);
+                      setQuoteOpen(true);
+                    }}
+                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[var(--foreground)] hover:bg-[var(--surface-2)] cursor-pointer"
+                  >
+                    <Quote className="size-3.5 text-[var(--primary)]" />
+                    <span>Quote Pulse</span>
+                  </button>
+                </PopoverContent>
+              </Popover>
             </div>
 
             <div className="flex items-center gap-3">
@@ -828,8 +955,59 @@ const PulseCard = ({
               >
                 <Share2 className="size-4" />
               </button>
+
+              {canSummarize && (
+                <button
+                  type="button"
+                  onClick={handleToggleSummary}
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold border transition-all cursor-pointer active:scale-95 ${
+                    summaryOpen
+                      ? "bg-[var(--primary)]/18 border-[var(--primary)]/50 text-[var(--primary)]"
+                      : "bg-[var(--surface-2)]/70 border-[var(--border)]/70 text-[var(--muted-foreground)] hover:text-[var(--primary)] hover:border-[var(--primary)]/40"
+                  }`}
+                  title="Summarize with Nova AI"
+                  aria-label="Summarize with Nova AI"
+                >
+                  {summaryLoading ? (
+                    <Loader2 className="size-3 animate-spin" />
+                  ) : (
+                    <Sparkles className="size-3" />
+                  )}
+                  <span className="hidden sm:inline">Summary</span>
+                </button>
+              )}
             </div>
           </div>
+
+          {/* Expandable AI Thread Summary */}
+          {summaryOpen && (
+            <div className="mt-2.5 rounded-2xl border border-[var(--primary)]/30 bg-[var(--primary)]/8 p-3 space-y-1.5 animate-in fade-in duration-200">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wider text-[var(--primary)]">
+                  <Sparkles className="size-3" />
+                  Nova AI Summary
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSummaryOpen(false)}
+                  className="text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer"
+                  aria-label="Close summary"
+                >
+                  <X className="size-3.5" />
+                </button>
+              </div>
+              {summaryLoading ? (
+                <div className="flex items-center gap-2 py-1 text-xs text-[var(--muted-foreground)]">
+                  <Loader2 className="size-3.5 animate-spin text-[var(--primary)]" />
+                  <span>Summarizing discussion…</span>
+                </div>
+              ) : (
+                <p className="text-[12.5px] leading-relaxed text-[var(--foreground)]/92 whitespace-pre-wrap break-words">
+                  {aiSummary}
+                </p>
+              )}
+            </div>
+          )}
 
           {/* Inline 1-level nested Reply Thread */}
           {repliesOpen && (
@@ -928,6 +1106,22 @@ const PulseCard = ({
         open={shareOpen}
         onOpenChange={setShareOpen}
         pulse={pulse}
+      />
+
+      <QuotePulseDialog
+        open={quoteOpen}
+        onOpenChange={setQuoteOpen}
+        targetPulse={pulse}
+        onCreated={(createdQuote) => {
+          onQuoteCreated?.(createdQuote);
+          // Optimistically add current user to reposts count on the quoted Pulse
+          if (myId && !reposted) {
+            onUpdated?.({
+              ...pulse,
+              reposts: [...(pulse.reposts || []), myId],
+            });
+          }
+        }}
       />
     </article>
   );

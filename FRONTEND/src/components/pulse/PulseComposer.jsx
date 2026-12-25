@@ -11,6 +11,7 @@ import {
   Loader2,
   MessageSquareText,
   Plus,
+  Sparkles,
   Users,
   X,
 } from "lucide-react";
@@ -62,6 +63,39 @@ const PulseComposer = ({ onCreated, defaultTopic = "general" }) => {
   const [pollOptions, setPollOptions] = useState(["", ""]);
   const [pollDurationHours, setPollDurationHours] = useState(24);
   const [submitting, setSubmitting] = useState(false);
+  const [polishing, setPolishing] = useState(false);
+
+  const handlePolish = async () => {
+    const trimmed = content.trim();
+    if (polishing || mode === "poll" || trimmed.length < 8) {
+      if (mode !== "poll" && trimmed.length < 8) {
+        toast.info("Write a short sentence first to polish with AI.");
+      }
+      return;
+    }
+    const previousText = content;
+    setPolishing(true);
+    try {
+      const res = await axios.post(
+        apiUrl("/api/v1/ai/pulse/polish"),
+        { text: trimmed, mode },
+        { withCredentials: true }
+      );
+      if (res.data?.success && res.data.polished) {
+        setContent(res.data.polished.slice(0, activeMode.maxLen));
+        toast.success("Polished with Nova AI", {
+          action: {
+            label: "Undo",
+            onClick: () => setContent(previousText),
+          },
+        });
+      }
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Couldn't polish your draft right now."));
+    } finally {
+      setPolishing(false);
+    }
+  };
 
   const activeMode = PULSE_MODES.find((m) => m.id === mode) || PULSE_MODES[0];
 
@@ -403,6 +437,23 @@ const PulseComposer = ({ onCreated, defaultTopic = "general" }) => {
               )
             }
           />
+
+          {mode !== "poll" && (
+            <button
+              type="button"
+              onClick={handlePolish}
+              disabled={polishing || content.trim().length < 8}
+              title="Polish draft with Nova AI"
+              aria-label="Polish draft with Nova AI"
+              className="inline-flex items-center justify-center size-7 rounded-full bg-[var(--primary)]/12 border border-[var(--primary)]/30 text-[var(--primary)] hover:bg-[var(--primary)]/20 active:scale-95 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+            >
+              {polishing ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="size-3.5" />
+              )}
+            </button>
+          )}
         </div>
 
         <div className="flex items-center gap-2 shrink-0">

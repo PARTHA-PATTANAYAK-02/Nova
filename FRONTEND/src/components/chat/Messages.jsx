@@ -31,6 +31,7 @@ import {
   VolumeX,
   Search,
   CheckSquare,
+  Timer,
 } from "lucide-react";
 import { EllipsisVerticalIcon } from "@animateicons/react/lucide";
 import AnimatedIcon from "@/components/common/AnimatedIcon";
@@ -2185,6 +2186,12 @@ const Messages = ({
                             }`}
                           >
                             <span>{formatMessageTime(msg.createdAt)}</span>
+                            {Boolean(msg.expiresAt) && (
+                              <Timer
+                                className="size-2.5 text-amber-400/90 shrink-0 inline ml-0.5"
+                                title="Disappearing message"
+                              />
+                            )}
                             {Boolean(msg.starredBy?.some((id) => isSameUser(id, user?._id))) && (
                               <Star className="size-3 fill-amber-400 text-amber-400 shrink-0 inline ml-0.5" />
                             )}

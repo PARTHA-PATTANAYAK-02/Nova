@@ -43,6 +43,7 @@ import {
   CheckCheck,
   UserMinus,
   Lock,
+  Timer,
 } from "lucide-react";
 import {
   UserGroupIcon,
@@ -258,6 +259,8 @@ const ChatPage = () => {
   const [selectedMessageIds, setSelectedMessageIds] = useState([]);
   const [chatMenuOpen, setChatMenuOpen] = useState(false);
   const [wallpaperModalOpen, setWallpaperModalOpen] = useState(false);
+  const [liveDisappearingTimers, setLiveDisappearingTimers] = useState({});
+  const [timerUpdating, setTimerUpdating] = useState(false);
   const [clearChatModalOpen, setClearChatModalOpen] = useState(false);
   const [multiDeleteModalOpen, setMultiDeleteModalOpen] = useState(false);
   const [clearingChat, setClearingChat] = useState(false);
@@ -749,6 +752,14 @@ const ChatPage = () => {
         );
       }
     };
+    const handleDisappearingTimerUpdated = ({ conversationId, otherUserId, timer }) => {
+      setLiveDisappearingTimers((prev) => {
+        const next = { ...prev };
+        if (conversationId) next[conversationId.toString()] = Number(timer) || 0;
+        if (otherUserId) next[otherUserId.toString()] = Number(timer) || 0;
+        return next;
+      });
+    };
 
     socket.on("userLastSeen", handleUserLastSeen);
     socket.on("conversationPinnedUpdated", handleConversationPinnedUpdated);
@@ -756,6 +767,7 @@ const ChatPage = () => {
     socket.on("groupUpdated", handleGroupUpdated);
     socket.on("removedFromGroup", handleRemovedFromGroup);
     socket.on("userPrivacyChanged", handleUserPrivacyChanged);
+    socket.on("disappearingTimerUpdated", handleDisappearingTimerUpdated);
 
     return () => {
       socket.off("userLastSeen", handleUserLastSeen);
@@ -764,6 +776,7 @@ const ChatPage = () => {
       socket.off("groupUpdated", handleGroupUpdated);
       socket.off("removedFromGroup", handleRemovedFromGroup);
       socket.off("userPrivacyChanged", handleUserPrivacyChanged);
+      socket.off("disappearingTimerUpdated", handleDisappearingTimerUpdated);
     };
   }, [dispatch]);
 
@@ -1524,6 +1537,44 @@ const ChatPage = () => {
       (c) => (c.user?._id || c._id)?.toString() === userId?.toString()
     );
 
+  const activeConvForTimer = selectedUser?._id
+    ? getConversationForUser(selectedUser._id)
+    : null;
+  const activeDisappearingTimer = selectedUser?._id
+    ? (liveDisappearingTimers[selectedUser._id.toString()] ??
+       (activeConvForTimer?._id
+         ? liveDisappearingTimers[activeConvForTimer._id.toString()]
+         : undefined) ??
+       activeConvForTimer?.disappearingTimer ??
+       0)
+    : 0;
+
+  const handleSetDisappearingTimer = async (timer) => {
+    if (!selectedUser?._id || timerUpdating) return;
+    setTimerUpdating(true);
+    try {
+      const res = await axios.patch(
+        apiUrl(`/api/v1/message/disappearing/${selectedUser._id}`),
+        { timer },
+        { withCredentials: true }
+      );
+      if (res.data?.success) {
+        setLiveDisappearingTimers((prev) => ({
+          ...prev,
+          [selectedUser._id.toString()]: timer,
+          ...(res.data.conversationId
+            ? { [res.data.conversationId.toString()]: timer }
+            : {}),
+        }));
+        toast.success(res.data.message);
+      }
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Unable to update disappearing timer."));
+    } finally {
+      setTimerUpdating(false);
+    }
+  };
+
   const getLastMessageSnippet = (u) => {
     if (!u.lastMessage) return null;
     const msg = u.lastMessage;
@@ -2168,8 +2219,17 @@ const ChatPage = () => {
                         )}
                       </span>
                       <span className="nova-chat__window-meta">
-                        <span className="nova-chat__window-name">
-                          {getDisplayName(selectedUser)}
+                        <span className="nova-chat__window-name flex items-center gap-1.5">
+                          <span className="truncate">{getDisplayName(selectedUser)}</span>
+                          {activeDisappearingTimer > 0 && (
+                            <span
+                              title={`Disappearing messages: ${activeDisappearingTimer === 86400 ? "24h" : "7d"}`}
+                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-400 text-[9.5px] font-bold leading-none shrink-0"
+                            >
+                              <Timer className="size-2.5" />
+                              {activeDisappearingTimer === 86400 ? "24h" : "7d"}
+                            </span>
+                          )}
                         </span>
                         <span
                           className={`nova-chat__window-sub ${
@@ -2279,6 +2339,35 @@ const ChatPage = () => {
                         <Star className="size-4 text-amber-400" />
                         <span>Starred Messages</span>
                       </button>
+
+                      {/* Disappearing Messages Timer (Off / 24h / 7d) */}
+                      <div className="px-3 py-2 rounded-xl bg-[var(--surface-2)]/45 border border-[var(--border)]/50 my-0.5 space-y-1.5">
+                        <div className="flex items-center gap-2 text-[11px] font-semibold text-[var(--foreground)]">
+                          <Timer className="size-3.5 text-amber-400" />
+                          <span>Disappearing Messages</span>
+                        </div>
+                        <div className="grid grid-cols-3 gap-1">
+                          {[
+                            { val: 0, label: "Off" },
+                            { val: 86400, label: "24h" },
+                            { val: 604800, label: "7d" },
+                          ].map((opt) => (
+                            <button
+                              key={opt.val}
+                              type="button"
+                              disabled={timerUpdating}
+                              onClick={() => handleSetDisappearingTimer(opt.val)}
+                              className={`py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer disabled:opacity-50 ${
+                                activeDisappearingTimer === opt.val
+                                  ? "bg-[var(--primary)] text-white shadow-xs"
+                                  : "bg-[var(--surface)]/70 text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
 
                       <button
                         type="button"

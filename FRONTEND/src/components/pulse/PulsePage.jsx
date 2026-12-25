@@ -357,6 +357,7 @@ const PulsePage = () => {
               setTopic(t);
               navigate("/pulse");
             }}
+            onQuoteCreated={(createdQuote) => navigate(`/pulse/${createdQuote._id}`)}
             defaultExpandReplies
           />
         )
@@ -530,6 +531,7 @@ const PulsePage = () => {
                   onDeleted={handleDeleted}
                   onTopicClick={(t) => setTopic(t)}
                   onMutedAuthor={handleMutedAuthor}
+                  onQuoteCreated={handleCreated}
                 />
               ))}
 

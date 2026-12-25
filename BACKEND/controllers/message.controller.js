@@ -110,6 +110,11 @@ export const sendMessage = async (req, res) => {
         }
       }
 
+      const groupExpiresAt =
+        groupConversation.disappearingTimer > 0
+          ? new Date(Date.now() + groupConversation.disappearingTimer * 1000)
+          : null;
+
       const newMessage = await Message.create({
         conversationId: groupConversation._id,
         senderId,
@@ -119,6 +124,7 @@ export const sendMessage = async (req, res) => {
         audioDuration,
         replyTo,
         status: "delivered",
+        expiresAt: groupExpiresAt,
       });
 
       groupConversation.messages.push(newMessage._id);
@@ -295,6 +301,11 @@ export const sendMessage = async (req, res) => {
         ? "📷 Photo"
         : "";
 
+    const dmExpiresAt =
+      conversation.disappearingTimer > 0
+        ? new Date(Date.now() + conversation.disappearingTimer * 1000)
+        : null;
+
     const newMessage = await Message.create({
       senderId,
       receiverId,
@@ -304,6 +315,7 @@ export const sendMessage = async (req, res) => {
       audioDuration,
       replyTo,
       status: receiverSocketIds.length > 0 ? "delivered" : "sent",
+      expiresAt: dmExpiresAt,
     });
 
     conversation.messages.push(newMessage._id);
@@ -530,6 +542,7 @@ export const getConversations = async (req, res) => {
           lastMessage: displayLastMessage,
           lastMessageAt: conversation.lastMessageAt,
           unreadCount: unreadEntry?.count || 0,
+          disappearingTimer: conversation.disappearingTimer || 0,
         };
       }
 
@@ -544,6 +557,7 @@ export const getConversations = async (req, res) => {
         lastMessage: displayLastMessage,
         lastMessageAt: conversation.lastMessageAt,
         unreadCount: unreadEntry?.count || 0,
+        disappearingTimer: conversation.disappearingTimer || 0,
       };
     });
 
@@ -2071,5 +2085,105 @@ export const deleteConversation = async (req, res) => {
   } catch (error) {
     console.error("deleteConversation error:", error);
     return res.status(500).json({ success: false, message: "Unable to delete chat" });
+  }
+};
+
+/* ══════════════ DISAPPEARING MESSAGES TIMER (OFF / 24H / 7D) ══════════════ */
+const ALLOWED_TIMERS = new Set([0, 86400, 604800]);
+
+export const updateDisappearingTimer = async (req, res) => {
+  try {
+    const userId = req.id;
+    const targetId = String(req.params.id || "").trim();
+    const timer = Number(req.body?.timer);
+
+    if (!mongoose.isValidObjectId(targetId)) {
+      return res.status(400).json({ success: false, message: "Invalid conversation target" });
+    }
+    if (!ALLOWED_TIMERS.has(timer)) {
+      return res.status(400).json({
+        success: false,
+        message: "Timer must be Off (0), 24 hours (86400), or 7 days (604800).",
+      });
+    }
+
+    let conversation = await Conversation.findById(targetId);
+    let isGroup = Boolean(conversation?.isGroup);
+    if (!conversation) {
+      conversation = await getConversationForUsers(userId, targetId);
+      isGroup = false;
+    }
+
+    if (!conversation) {
+      conversation = await Conversation.create({
+        participants: [userId, targetId],
+        unreadCounts: [
+          { user: userId, count: 0 },
+          { user: targetId, count: 0 },
+        ],
+        disappearingTimer: timer,
+      });
+    } else {
+      const isParticipant = (conversation.participants || []).some(
+        (p) => (p?._id || p)?.toString() === userId.toString()
+      );
+      if (!isParticipant) {
+        return res.status(403).json({ success: false, message: "Not part of this conversation" });
+      }
+      conversation.disappearingTimer = timer;
+    }
+
+    const label =
+      timer === 86400 ? "24 hours" : timer === 604800 ? "7 days" : null;
+    const systemText = label
+      ? `Disappearing messages turned on (${label}). New messages will auto-delete.`
+      : "Disappearing messages turned off.";
+
+    const systemMessage = await Message.create({
+      conversationId: conversation._id,
+      senderId: userId,
+      receiverId: isGroup ? undefined : targetId,
+      messageType: "system",
+      message: systemText,
+      status: "seen",
+    });
+
+    conversation.messages.push(systemMessage._id);
+    conversation.lastMessage = systemMessage._id;
+    conversation.lastMessageAt = systemMessage.createdAt;
+    await conversation.save();
+    await systemMessage.populate("senderId", "username fullName profilePicture");
+
+    const participantIds = (conversation.participants || []).map((p) => (p?._id || p).toString());
+    for (const pid of participantIds) {
+      for (const sid of getReceiverSocketIds(pid)) {
+        io.to(sid).emit("disappearingTimerUpdated", {
+          conversationId: String(conversation._id),
+          otherUserId: isGroup ? String(conversation._id) : participantIds.find((x) => x !== pid),
+          timer,
+          isGroup,
+        });
+        io.to(sid).emit("newMessage", {
+          newMessage: systemMessage,
+          conversationId: String(conversation._id),
+          isGroup,
+        });
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      timer,
+      conversationId: conversation._id,
+      message: label
+        ? `Disappearing messages set to ${label}`
+        : "Disappearing messages turned off",
+    });
+  } catch (error) {
+    console.error("updateDisappearingTimer error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to update disappearing messages timer",
+    });
   }
 };

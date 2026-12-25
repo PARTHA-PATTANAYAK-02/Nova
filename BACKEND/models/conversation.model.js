@@ -78,6 +78,12 @@ const conversationSchema = new mongoose.Schema(
         ref: "User",
       },
     ],
+    // Disappearing messages timer in seconds: 0 = off, 86400 = 24h, 604800 = 7d
+    disappearingTimer: {
+      type: Number,
+      enum: [0, 86400, 604800],
+      default: 0,
+    },
   },
   { timestamps: true },
 );

@@ -109,3 +109,113 @@ export const chatWithNovaAIGemini = async ({
   finalErr.statusCode = 502;
   throw finalErr;
 };
+
+async function generateTextWithGemini({
+  systemInstruction,
+  prompt,
+  maxOutputTokens = 350,
+  temperature = 0.5,
+}) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey || !apiKey.trim()) {
+    const err = new Error("GEMINI_API_KEY is not configured.");
+    err.statusCode = 503;
+    throw err;
+  }
+
+  const genAI = new GoogleGenerativeAI(apiKey);
+  let lastError = null;
+
+  for (const modelName of GEMINI_MODELS) {
+    try {
+      const model = genAI.getGenerativeModel({
+        model: modelName,
+        systemInstruction,
+        generationConfig: {
+          temperature,
+          topP: 0.9,
+          maxOutputTokens,
+        },
+      });
+      const result = await model.generateContent(prompt);
+      const text = result?.response?.text?.()?.trim();
+      if (text) return { text, model: modelName };
+      throw new Error("Empty response from Gemini");
+    } catch (err) {
+      lastError = err;
+    }
+  }
+
+  const finalErr = lastError || new Error("Nova AI is temporarily unavailable.");
+  finalErr.statusCode = 502;
+  throw finalErr;
+}
+
+export const polishPulseTextGemini = async ({ text, mode = "thought" }) => {
+  const maxChars = mode === "discussion" ? 2000 : 500;
+  const cleanText = String(text || "").trim().slice(0, maxChars);
+
+  const systemInstruction = `
+You are an expert social writing editor inside NOVA Pulse (a text-only microblogging space).
+Rewrite the user's draft so it reads cleaner, clearer, more natural, and punchier.
+STRICT RULES:
+- Match the EXACT language/script of the input (if Banglish, keep natural Banglish; if Bengali, keep Bengali; if English, keep English).
+- Preserve all @mentions and #hashtags intact.
+- Keep the original meaning and personal voice; do NOT add fake facts.
+- Stay strictly under ${maxChars} characters.
+- Return ONLY the rewritten text. No intro, no quotes, no explanation.
+`.trim();
+
+  const { text: polished, model } = await generateTextWithGemini({
+    systemInstruction,
+    prompt: cleanText,
+    maxOutputTokens: mode === "discussion" ? 650 : 220,
+    temperature: 0.55,
+  });
+
+  // Strip accidental surrounding quotes from model output
+  const cleaned = polished
+    .replace(/^["'`]+|["'`]+$/g, "")
+    .trim()
+    .slice(0, maxChars);
+
+  return { polished: cleaned, model };
+};
+
+export const summarizePulseThreadGemini = async ({ pulse, replies = [] }) => {
+  const mainTitle = pulse.title ? `Title: ${pulse.title}\n` : "";
+  const mainText = pulse.poll?.question
+    ? `Poll: ${pulse.poll.question}`
+    : pulse.content || "";
+  const authorName = pulse.author?.username ? `@${pulse.author.username}` : "Author";
+
+  const replyLines = replies
+    .slice(0, 25)
+    .map((r) => {
+      const uname = r.author?.username ? `@${r.author.username}` : "user";
+      return `- ${uname}: ${String(r.content || "").trim().slice(0, 240)}`;
+    })
+    .join("\n");
+
+  const prompt = `${mainTitle}Post by ${authorName}: ${mainText.slice(0, 1400)}${
+    replyLines ? `\n\nReplies:\n${replyLines}` : ""
+  }`;
+
+  const systemInstruction = `
+You summarize NOVA Pulse discussions into exactly 3 concise, scannable bullet points (starting each line with "• ").
+STRICT RULES:
+- Match the dominant language of the post (if Banglish, summarize in concise Banglish; if Bengali, Bengali; if English, English).
+- Capture the main point, key perspectives/debate from replies, and takeaway.
+- Be neutral and faithful to what was written. Do NOT invent details.
+- Keep total summary under 85 words.
+`.trim();
+
+  const { text: summary, model } = await generateTextWithGemini({
+    systemInstruction,
+    prompt,
+    maxOutputTokens: 260,
+    temperature: 0.35,
+  });
+
+  return { summary, model };
+};
