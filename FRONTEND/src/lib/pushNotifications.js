@@ -136,10 +136,38 @@ export const enablePushNotifications = async () => {
   }
 
   if (!subscription) {
-    subscription = await registration.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: expectedKey,
-    });
+    try {
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: expectedKey,
+      });
+    } catch (subErr) {
+      const msg = String(subErr?.message || subErr || "");
+      const isPushServiceError =
+        subErr?.name === "AbortError" || /push service error/i.test(msg);
+
+      if (isPushServiceError) {
+        // Retry once after ensuring no stale subscription is stuck
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        const stale = await registration.pushManager.getSubscription().catch(() => null);
+        if (stale) await stale.unsubscribe().catch(() => {});
+        try {
+          subscription = await registration.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: expectedKey,
+          });
+        } catch {
+          const isBrave = Boolean(navigator.brave);
+          throw new Error(
+            isBrave
+              ? "In Brave: enable 'Use Google services for push messaging' in brave://settings/privacy, then restart and try again."
+              : "Browser push service blocked. Try disabling Incognito/VPN or use Chrome/Edge (if in Brave, enable Google push messaging in Privacy settings).",
+          );
+        }
+      } else {
+        throw subErr;
+      }
+    }
   }
 
   const subJson = subscription.toJSON();
