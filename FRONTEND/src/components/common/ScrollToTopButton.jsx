@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { ArrowUp } from "lucide-react";
 
@@ -9,15 +9,19 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 const ScrollToTopButton = () => {
   const { pathname } = useLocation();
   const [visible, setVisible] = useState(false);
-  const [progress, setProgress] = useState(0);
+  const progressCircleRef = useRef(null);
+  const visibleRef = useRef(false);
 
   const isDisabledRoute =
     pathname === "/chat" || pathname === "/reels" || pathname.startsWith("/post/");
 
   useEffect(() => {
     if (isDisabledRoute) {
+      visibleRef.current = false;
       setVisible(false);
-      setProgress(0);
+      if (progressCircleRef.current) {
+        progressCircleRef.current.style.strokeDashoffset = String(RING_CIRCUMFERENCE);
+      }
       return undefined;
     }
 
@@ -32,9 +36,18 @@ const ScrollToTopButton = () => {
           document.body.scrollHeight,
         ) - window.innerHeight;
 
-      setVisible(scrollTop > SHOW_THRESHOLD_PX);
+      const nextVisible = scrollTop > SHOW_THRESHOLD_PX;
+      if (nextVisible !== visibleRef.current) {
+        visibleRef.current = nextVisible;
+        setVisible(nextVisible);
+      }
+
       const ratio = maxScroll > 0 ? Math.min(1, Math.max(0, scrollTop / maxScroll)) : 0;
-      setProgress(ratio);
+      if (progressCircleRef.current) {
+        progressCircleRef.current.style.strokeDashoffset = String(
+          RING_CIRCUMFERENCE * (1 - ratio),
+        );
+      }
     };
 
     const onScroll = () => {
@@ -54,8 +67,6 @@ const ScrollToTopButton = () => {
   }, [isDisabledRoute, pathname]);
 
   if (isDisabledRoute) return null;
-
-  const dashOffset = RING_CIRCUMFERENCE * (1 - progress);
 
   const handleScrollTop = () => {
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -103,6 +114,7 @@ const ScrollToTopButton = () => {
           className="text-[var(--border)]/60"
         />
         <circle
+          ref={progressCircleRef}
           cx="22"
           cy="22"
           r={RING_RADIUS}
@@ -111,7 +123,7 @@ const ScrollToTopButton = () => {
           strokeWidth="2.4"
           strokeLinecap="round"
           strokeDasharray={RING_CIRCUMFERENCE}
-          strokeDashoffset={dashOffset}
+          strokeDashoffset={RING_CIRCUMFERENCE}
           style={{ transition: "stroke-dashoffset 80ms linear" }}
         />
       </svg>

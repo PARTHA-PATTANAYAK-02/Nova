@@ -964,7 +964,7 @@ const SettingsPage = () => {
       {/* ═══════════ MAIN CONTENT GRID ═══════════ */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
         {/* ─── LEFT: TABS SIDEBAR ─── */}
-        <div className="md:col-span-4 lg:col-span-3.5 space-y-1">
+        <div className="md:col-span-4 space-y-1">
           {/* Mobile horizontal scroller */}
           <div className="flex md:hidden overflow-x-auto gap-2 pb-3 mb-2 scroll-hide">
             {TABS.map((tab) => {
@@ -1012,7 +1012,7 @@ const SettingsPage = () => {
           </div>
 
           {/* Desktop vertical sidebar */}
-          <div className="hidden md:flex flex-col gap-1.5 p-2 rounded-2xl bg-[var(--surface)]/70 backdrop-blur-xl border border-[var(--border)] shadow-lg shadow-black/10">
+          <div className="hidden md:flex flex-col gap-1.5 p-2 rounded-2xl bg-[var(--surface)]/95 border border-[var(--border)] shadow-lg shadow-black/10">
             {TABS.map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
@@ -1094,7 +1094,7 @@ const SettingsPage = () => {
         </div>
 
         {/* ─── RIGHT: TAB CONTENT PANEL ─── */}
-        <div className="md:col-span-8 lg:col-span-8.5 rounded-3xl bg-[var(--surface)]/80 backdrop-blur-2xl border border-[var(--border)] p-5 sm:p-7 shadow-xl shadow-black/15">
+        <div className="md:col-span-8 rounded-3xl bg-[var(--surface)]/95 border border-[var(--border)] p-5 sm:p-7 shadow-xl shadow-black/15">
           {/* ═══════════ 1. PROFILE INFO ═══════════ */}
           {activeTab === "profile" && (
             <div className="space-y-6">
@@ -2908,7 +2908,7 @@ const SettingsPage = () => {
                           <span className="text-[10px] font-bold text-white drop-shadow-sm opacity-95">
                             Button
                           </span>
-                          <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-black/25 text-white/90 backdrop-blur-xs">
+                          <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-black/35 text-white/95">
                             {isSolid ? "Solid" : "Gradient"}
                           </span>
                         </div>
