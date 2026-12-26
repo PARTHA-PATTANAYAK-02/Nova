@@ -14,7 +14,7 @@ import {
   ArrowRightIcon,
 } from "@animateicons/react/lucide";
 import AnimatedIcon from "@/components/common/AnimatedIcon";
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useSyncExternalStore } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import axios from "axios";
 import { useDispatch, useSelector } from "react-redux";
@@ -33,6 +33,10 @@ import {
 } from "@/components/ui/popover";
 import { apiUrl } from "@/lib/api";
 import { getDisplayName, getProfileCompletion } from "@/lib/utils";
+import {
+  getActivityBadgesSnapshot,
+  subscribeActivityBadges,
+} from "@/lib/activityBadges";
 
 const ROUTE_PREFETCHERS = {
   explore: () => import("@/components/search/SearchPage"),
@@ -61,6 +65,10 @@ const LeftSidebar = () => {
   const location = useLocation();
   const { user } = useSelector((store) => store.auth);
   const profileComp = getProfileCompletion(user);
+  const activityBadges = useSyncExternalStore(
+    subscribeActivityBadges,
+    getActivityBadgesSnapshot,
+  );
   const { likeNotification, unreadCount } = useSelector(
     (store) => store.realTimeNotification,
   );
@@ -627,6 +635,22 @@ const LeftSidebar = () => {
                   )}
                 </span>
                 <span className="nvs2-nav-label flex-1">{item.text}</span>
+                {item.kind === "capsules" && activityBadges.readyCapsules > 0 && (
+                  <span
+                    aria-label={`${activityBadges.readyCapsules} capsules ready`}
+                    className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-bold bg-amber-500 text-black shadow-sm"
+                  >
+                    {activityBadges.readyCapsules > 9 ? "9+" : activityBadges.readyCapsules}
+                  </span>
+                )}
+                {item.kind === "ask" && activityBadges.pendingAsks > 0 && (
+                  <span
+                    aria-label={`${activityBadges.pendingAsks} pending questions`}
+                    className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-bold bg-pink-500 text-white shadow-sm"
+                  >
+                    {activityBadges.pendingAsks > 9 ? "9+" : activityBadges.pendingAsks}
+                  </span>
+                )}
               </button>
             );
           })}

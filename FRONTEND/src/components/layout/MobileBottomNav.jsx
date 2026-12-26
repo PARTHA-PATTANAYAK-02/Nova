@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useSyncExternalStore } from "react";
 // eslint-disable-next-line no-unused-vars -- used in JSX as <motion.*>
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -22,12 +22,20 @@ import { setPosts, setSelectedPost } from "@/redux/postSlice";
 import { markNotificationsRead } from "@/redux/rtnSlice";
 import { getDisplayName, getErrorMessage, getProfileCompletion } from "@/lib/utils";
 import { apiUrl } from "@/lib/api";
+import {
+  getActivityBadgesSnapshot,
+  subscribeActivityBadges,
+} from "@/lib/activityBadges";
 
 const MobileBottomNav = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const { user } = useSelector((store) => store.auth);
   const profileComp = getProfileCompletion(user);
+  const activityBadges = useSyncExternalStore(
+    subscribeActivityBadges,
+    getActivityBadgesSnapshot,
+  );
   const { likeNotification, unreadCount } = useSelector(
     (store) => store.realTimeNotification,
   );
@@ -395,9 +403,9 @@ const MobileBottomNav = () => {
             >
               <span className="relative flex items-center justify-center">
                 <LayoutGrid className="size-5" strokeWidth={2} />
-                {unreadCount > 0 && (
+                {(unreadCount > 0 || activityBadges.readyCapsules > 0 || activityBadges.pendingAsks > 0) && (
                   <span
-                    aria-label={`${unreadCount} unread notifications`}
+                    aria-label="Unread alerts"
                     className="absolute -top-1 -right-1 size-2.5 rounded-full bg-rose-500 ring-2 ring-[var(--surface)] animate-pulse"
                   />
                 )}
@@ -492,6 +500,11 @@ const MobileBottomNav = () => {
                 <Hourglass className="size-4 text-amber-400" />
               </span>
               <span className="flex-1 text-left font-medium">Time Capsules</span>
+              {activityBadges.readyCapsules > 0 && (
+                <span className="flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-bold bg-amber-500 text-black shadow-sm">
+                  {activityBadges.readyCapsules > 9 ? "9+" : activityBadges.readyCapsules}
+                </span>
+              )}
             </button>
 
             <button
@@ -509,6 +522,11 @@ const MobileBottomNav = () => {
                 <MessageSquareHeart className="size-4 text-pink-400" />
               </span>
               <span className="flex-1 text-left font-medium">Nova Ask</span>
+              {activityBadges.pendingAsks > 0 && (
+                <span className="flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-bold bg-pink-500 text-white shadow-sm">
+                  {activityBadges.pendingAsks > 9 ? "9+" : activityBadges.pendingAsks}
+                </span>
+              )}
             </button>
 
             <button

@@ -12,6 +12,8 @@ import { validateEmailDeliverability } from "../utils/emailValidation.js";
 import { consumeOtp, discardOtp, issueOtp, verifyOtp } from "../utils/emailOtp.js";
 import { sendOtpEmail } from "../utils/emailjs.js";
 import { deleteAccountAndRelatedData } from "../utils/accountDeletion.js";
+import { Capsule } from "../models/capsule.model.js";
+import { Ask } from "../models/ask.model.js";
 import {
   accessTokenCookieOptions,
   refreshTokenCookieOptions,
@@ -1328,5 +1330,36 @@ export const getPreferenceLists = async (req, res) => {
   } catch (error) {
     console.error("getPreferenceLists error:", error);
     return res.status(500).json({ success: false, message: "Unable to load preference lists." });
+  }
+};
+
+/* ══════════════ LIGHTWEIGHT SIDEBAR BADGE COUNTS (CAPSULES & ASK) ══════════════ */
+export const getActivityBadges = async (req, res) => {
+  try {
+    const userId = req.id;
+    const [readyCapsules, pendingAsks] = await Promise.all([
+      Capsule.countDocuments({
+        recipient: userId,
+        unlockAt: { $lte: new Date() },
+        openedAt: null,
+      }),
+      Ask.countDocuments({
+        recipient: userId,
+        status: "pending",
+      }),
+    ]);
+
+    return res.status(200).json({
+      success: true,
+      readyCapsules,
+      pendingAsks,
+    });
+  } catch (error) {
+    console.error("getActivityBadges error:", error);
+    return res.status(500).json({
+      success: false,
+      readyCapsules: 0,
+      pendingAsks: 0,
+    });
   }
 };

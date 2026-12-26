@@ -1,9 +1,13 @@
 import mongoose from "mongoose";
 import { environment } from "../config/environment.js";
 import cloudinary from "./cloudinary.js";
+import { Ask } from "../models/ask.model.js";
+import { Capsule } from "../models/capsule.model.js";
+import { Collection } from "../models/collection.model.js";
 import { Comment } from "../models/comment.model.js";
 import { Conversation } from "../models/conversation.model.js";
 import { EmailOtp } from "../models/emailOtp.model.js";
+import { Highlight } from "../models/highlight.model.js";
 import { Message } from "../models/message.model.js";
 import { Notification } from "../models/notification.model.js";
 import { Note } from "../models/note.model.js";
@@ -49,6 +53,21 @@ const cleanAccountRecords = async ({ userId, email, profilePicture, coverPicture
     Story.find({ author: userId }).select("_id imagePublicId resourceType"),
     session,
   ).lean();
+  const pulses = await withSession(
+    Pulse.find({ author: userId }).select("_id"),
+    session,
+  ).lean();
+  const pulseIds = pulses.map((pulse) => pulse._id);
+  const capsules = await withSession(
+    Capsule.find({ $or: [{ sender: userId }, { recipient: userId }] }).select("_id"),
+    session,
+  ).lean();
+  const capsuleIds = capsules.map((capsule) => capsule._id);
+  const asks = await withSession(
+    Ask.find({ $or: [{ sender: userId }, { recipient: userId }] }).select("_id"),
+    session,
+  ).lean();
+  const askIds = asks.map((ask) => ask._id);
   const conversations = await withSession(
     Conversation.find({ participants: userId }).select("_id messages"),
     session,
@@ -79,6 +98,9 @@ const cleanAccountRecords = async ({ userId, email, profilePicture, coverPicture
     { recipient: userId },
     { actor: userId },
     ...(postIds.length ? [{ postId: { $in: postIds } }] : []),
+    ...(pulseIds.length ? [{ pulseId: { $in: pulseIds } }] : []),
+    ...(capsuleIds.length ? [{ capsuleId: { $in: capsuleIds } }] : []),
+    ...(askIds.length ? [{ askId: { $in: askIds } }] : []),
     ...(messageIds.length ? [{ messageId: { $in: messageIds } }] : []),
     ...(conversationIds.length
       ? [{ conversationId: { $in: conversationIds } }]
@@ -93,6 +115,9 @@ const cleanAccountRecords = async ({ userId, email, profilePicture, coverPicture
       $pull: {
         followers: userId,
         following: userId,
+        blockedUsers: userId,
+        pulseMutedUsers: userId,
+        notifyFromUsers: userId,
         ...(postIds.length ? { bookmarks: { $in: postIds }, posts: { $in: postIds } } : {}),
       },
     },
@@ -120,7 +145,31 @@ const cleanAccountRecords = async ({ userId, email, profilePicture, coverPicture
   );
   await Notification.deleteMany({ $or: notificationFilters }, options);
   await Note.deleteMany({ author: userId }, options);
-  await PulseReply.deleteMany({ author: userId }, options);
+  await Highlight.deleteMany({ author: userId }, options);
+  await Collection.deleteMany({ user: userId }, options);
+  await Capsule.deleteMany({ $or: [{ sender: userId }, { recipient: userId }] }, options);
+  await Ask.deleteMany({ $or: [{ sender: userId }, { recipient: userId }] }, options);
+  await Pulse.updateMany(
+    { author: { $ne: userId } },
+    {
+      $pull: {
+        likes: userId,
+        reposts: userId,
+        bookmarks: userId,
+        reports: { user: userId },
+      },
+    },
+    options,
+  );
+  await PulseReply.deleteMany(
+    {
+      $or: [
+        { author: userId },
+        ...(pulseIds.length ? [{ pulse: { $in: pulseIds } }] : []),
+      ],
+    },
+    options,
+  );
   await Pulse.deleteMany({ author: userId }, options);
   await PushSubscription.deleteMany({ user: userId }, options);
   await Session.deleteMany({ user: userId }, options);

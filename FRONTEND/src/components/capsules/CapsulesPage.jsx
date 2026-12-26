@@ -27,6 +27,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { apiUrl } from "@/lib/api";
+import { setActivityBadgesPartial } from "@/lib/activityBadges";
 import { getDisplayName, getErrorMessage } from "@/lib/utils";
 
 const CAPSULE_THEME_STYLES = {
@@ -152,6 +153,10 @@ const CapsulesPage = () => {
   useEffect(() => {
     loadCapsules();
   }, [loadCapsules]);
+
+  useEffect(() => {
+    if (!loading) setActivityBadgesPartial({ readyCapsules: readyCount });
+  }, [loading, readyCount]);
 
   // Friend search when creating a gift capsule
   useEffect(() => {

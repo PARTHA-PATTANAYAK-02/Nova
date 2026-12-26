@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { apiUrl } from "@/lib/api";
+import { setActivityBadgesPartial } from "@/lib/activityBadges";
 import { getDisplayName, getErrorMessage } from "@/lib/utils";
 import { formatShortTime } from "@/components/pulse/pulseConstants";
 
@@ -57,6 +58,10 @@ const AskPage = () => {
   useEffect(() => {
     loadInbox();
   }, [loadInbox]);
+
+  useEffect(() => {
+    if (!loading) setActivityBadgesPartial({ pendingAsks: pendingCount });
+  }, [loading, pendingCount]);
 
   const handleToggleAllowAsk = async () => {
     if (toggling) return;

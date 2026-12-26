@@ -16,6 +16,7 @@ import {
   toggleLikePulse,
   toggleLikePulseReply,
   toggleMutePulseAuthor,
+  togglePinPulse,
   toggleRepostPulse,
   voteOnPulsePoll,
 } from "../controllers/pulse.controller.js";
@@ -35,6 +36,7 @@ router.delete("/:id", isAuthenticated, deletePulse);
 router.post("/:id/like", isAuthenticated, toggleLikePulse);
 router.post("/:id/repost", isAuthenticated, toggleRepostPulse);
 router.post("/:id/bookmark", isAuthenticated, toggleBookmarkPulse);
+router.post("/:id/pin", isAuthenticated, togglePinPulse);
 router.post("/:id/report", isAuthenticated, reportPulse);
 router.post("/:id/poll/vote", isAuthenticated, voteOnPulsePoll);
 

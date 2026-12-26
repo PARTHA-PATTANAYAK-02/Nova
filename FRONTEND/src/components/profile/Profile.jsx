@@ -1426,6 +1426,20 @@ const Profile = () => {
                           prev.filter((x) => x._id !== deletedId)
                         )
                       }
+                      onPinToggled={(pinnedId, isPinned) =>
+                        setUserPulses((prev) =>
+                          prev
+                            .map((x) => ({
+                              ...x,
+                              isPinned: isPinned && x._id === pinnedId,
+                            }))
+                            .sort(
+                              (a, b) =>
+                                Number(Boolean(b.isPinned)) - Number(Boolean(a.isPinned)) ||
+                                new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+                            )
+                        )
+                      }
                       onTopicClick={() => navigate("/pulse")}
                     />
                   ))

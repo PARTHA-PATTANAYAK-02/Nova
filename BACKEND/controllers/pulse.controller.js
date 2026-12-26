@@ -530,6 +530,10 @@ export const deletePulse = async (req, res) => {
     await Promise.all([
       PulseReply.deleteMany({ pulse: pulse._id }),
       Notification.deleteMany({ pulseId: pulse._id }),
+      User.updateOne(
+        { _id: pulse.author, pinnedPulse: pulse._id },
+        { $set: { pinnedPulse: null } }
+      ),
       Pulse.deleteOne({ _id: pulse._id }),
     ]);
     invalidateTrendingTagsCache();
@@ -933,12 +937,19 @@ export const getUserPulses = async (req, res) => {
 
     const isSelf = String(targetUserId) === String(req.id);
 
-    // Lightweight aggregate engagement stats from user's own Pulses
-    const authoredPulses = await Pulse.find({ author: targetUserId })
-      .sort({ createdAt: -1 })
-      .limit(100)
-      .populate(PULSE_POPULATE)
-      .lean();
+    // Lightweight aggregate engagement stats from user's own Pulses + pinned Pulse
+    const [targetUserDoc, authoredPulsesRaw] = await Promise.all([
+      User.findById(targetUserId).select("pinnedPulse").lean(),
+      Pulse.find({ author: targetUserId })
+        .sort({ createdAt: -1 })
+        .limit(100)
+        .populate(PULSE_POPULATE)
+        .lean(),
+    ]);
+    const pinnedId = targetUserDoc?.pinnedPulse ? String(targetUserDoc.pinnedPulse) : "";
+    const authoredPulses = authoredPulsesRaw
+      .map((p) => ({ ...p, isPinned: Boolean(pinnedId && String(p._id) === pinnedId) }))
+      .sort((a, b) => Number(b.isPinned) - Number(a.isPinned));
 
     const stats = authoredPulses.reduce(
       (acc, p) => {
@@ -1123,6 +1134,38 @@ export const reportPulse = async (req, res) => {
   } catch (error) {
     console.error("reportPulse error:", error);
     return res.status(500).json({ success: false, message: "Unable to submit report." });
+  }
+};
+
+/* ══════════════ PIN / UNPIN OWN PULSE ON PROFILE ══════════════ */
+export const togglePinPulse = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!isValidObjectId(id)) {
+      return res.status(400).json({ success: false, message: "Invalid Pulse ID." });
+    }
+    const pulse = await Pulse.findById(id).select("_id author").lean();
+    if (!pulse) {
+      return res.status(404).json({ success: false, message: "Pulse not found." });
+    }
+    if (String(pulse.author) !== String(req.id)) {
+      return res.status(403).json({ success: false, message: "You can only pin your own Pulse." });
+    }
+
+    const me = await User.findById(req.id).select("pinnedPulse");
+    const isAlreadyPinned = me?.pinnedPulse && String(me.pinnedPulse) === String(pulse._id);
+    me.pinnedPulse = isAlreadyPinned ? null : pulse._id;
+    await me.save();
+
+    return res.status(200).json({
+      success: true,
+      pinned: !isAlreadyPinned,
+      pinnedPulseId: me.pinnedPulse,
+      message: isAlreadyPinned ? "Pulse unpinned from profile." : "Pinned to top of your Pulse tab!",
+    });
+  } catch (error) {
+    console.error("togglePinPulse error:", error);
+    return res.status(500).json({ success: false, message: "Unable to update pin." });
   }
 };
 

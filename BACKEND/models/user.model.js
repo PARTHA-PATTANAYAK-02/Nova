@@ -36,6 +36,7 @@ const userSchema = new mongoose.Schema(
     pulseMutedUsers: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
     notifyFromUsers: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
     allowAsk: { type: Boolean, default: true },
+    pinnedPulse: { type: mongoose.Schema.Types.ObjectId, ref: "Pulse", default: null },
   },
   { timestamps: true },
 );

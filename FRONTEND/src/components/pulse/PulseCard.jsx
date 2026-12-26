@@ -16,6 +16,8 @@ import {
   MessageCircle,
   MoreHorizontal,
   Pencil,
+  Pin,
+  PinOff,
   Quote,
   Repeat2,
   Send,
@@ -152,6 +154,7 @@ const PulseCard = ({
   onTopicClick,
   onMutedAuthor,
   onQuoteCreated,
+  onPinToggled,
   defaultExpandReplies = false,
 }) => {
   const navigate = useNavigate();
@@ -166,6 +169,7 @@ const PulseCard = ({
   const [reportMode, setReportMode] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [muting, setMuting] = useState(false);
+  const [pinning, setPinning] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editTitle, setEditTitle] = useState(pulse.title || "");
   const [editContent, setEditContent] = useState(pulse.content || "");
@@ -358,6 +362,31 @@ const PulseCard = ({
       toast.error(getErrorMessage(err, "Unable to delete Pulse."));
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const handleTogglePin = async () => {
+    if (pinning || !isOwner) return;
+    setPinning(true);
+    setMenuOpen(false);
+    try {
+      const res = await axios.post(
+        apiUrl(`/api/v1/pulse/${pulse._id}/pin`),
+        {},
+        { withCredentials: true }
+      );
+      if (res.data?.success) {
+        toast.success(res.data.message);
+        if (onPinToggled) {
+          onPinToggled(pulse._id, Boolean(res.data.pinned));
+        } else {
+          onUpdated?.({ ...pulse, isPinned: Boolean(res.data.pinned) });
+        }
+      }
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Unable to update pin."));
+    } finally {
+      setPinning(false);
     }
   };
 
@@ -565,6 +594,12 @@ const PulseCard = ({
                     Poll{pollStats?.expired ? " · Ended" : ""}
                   </span>
                 )}
+                {pulse.isPinned && (
+                  <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--primary)]/16 text-[var(--primary)] border border-[var(--primary)]/30">
+                    <Pin className="size-2.5" />
+                    Pinned
+                  </span>
+                )}
                 {pulse.replyPrivacy === "following" && (
                   <span className="inline-flex items-center gap-0.5 text-[10px] text-[var(--muted-foreground)]">
                     <Lock className="size-2.5" />
@@ -596,6 +631,24 @@ const PulseCard = ({
               >
                 {isOwner ? (
                   <>
+                    <button
+                      type="button"
+                      onClick={handleTogglePin}
+                      disabled={pinning}
+                      className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[var(--foreground)] hover:bg-[var(--surface-2)] cursor-pointer disabled:opacity-50"
+                    >
+                      {pulse.isPinned ? (
+                        <>
+                          <PinOff className="size-3.5 text-[var(--primary)]" />
+                          <span>Unpin from Profile</span>
+                        </>
+                      ) : (
+                        <>
+                          <Pin className="size-3.5 text-[var(--primary)]" />
+                          <span>Pin to Profile</span>
+                        </>
+                      )}
+                    </button>
                     <button
                       type="button"
                       onClick={() => {

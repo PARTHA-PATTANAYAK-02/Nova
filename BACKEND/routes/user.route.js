@@ -6,6 +6,7 @@ import {
   followOrUnfollow,
   getCurrentUser,
   getActiveSessions,
+  getActivityBadges,
   getNotifySubscriptionStatus,
   getPreferenceLists,
   getProfile,
@@ -71,6 +72,7 @@ router.route("/push/test").post(isAuthenticated, sendTestPush);
 router.route("/notify/:id").get(isAuthenticated, getNotifySubscriptionStatus);
 router.route("/notify/:id").post(isAuthenticated, toggleNotifySubscription);
 router.route("/preferences/lists").get(isAuthenticated, getPreferenceLists);
+router.route("/activity-badges").get(isAuthenticated, getActivityBadges);
 router.route("/:id/profile").get(isAuthenticated, getProfile);
 router
   .route("/profile/edit")

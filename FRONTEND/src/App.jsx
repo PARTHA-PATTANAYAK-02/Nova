@@ -19,6 +19,7 @@ import ProtectedRoutes from "@/components/common/ProtectedRoutes";
 import { API_BASE_URL, apiUrl } from "./lib/api";
 import { playMessageSound, playReactionSound } from "./lib/sound";
 import { showBackgroundTabNotification } from "./lib/pushNotifications";
+import { refreshActivityBadges, resetActivityBadges } from "./lib/activityBadges";
 import NetworkStatusBanner from "@/components/common/NetworkStatusBanner";
 import PwaManager from "@/components/common/PwaManager";
 import { toast } from "sonner";
@@ -534,6 +535,9 @@ function App() {
           return;
         }
         dispatch(setLikeNotification(notification));
+        if (notification.type === "capsule_unlocked" || notification.type === "ask_received") {
+          refreshActivityBadges(true);
+        }
         // Deliver OS-level notification banner when Nova is in another tab / minimized
         // (same tag deduplicates cleanly with Web Push so there's never a double banner)
         showBackgroundTabNotification(notification);
@@ -600,6 +604,20 @@ function App() {
       };
     }
   }, [user, dispatch]);
+
+  // Keep Capsules & Ask live sidebar badges synced on login & tab focus
+  useEffect(() => {
+    if (!user?._id) {
+      resetActivityBadges();
+      return undefined;
+    }
+    refreshActivityBadges(true);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") refreshActivityBadges(false);
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [user?._id]);
 
   return (
     <div className="min-h-dvh">
