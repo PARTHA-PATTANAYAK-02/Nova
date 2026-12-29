@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback } from "react";
+import { createPortal } from "react-dom";
 import {
   FolderPlus,
   Check,
@@ -166,13 +167,13 @@ const SaveToCollectionModal = ({ isOpen, onClose, post, onSaved, onUnsaved }) =>
     }
   };
 
-  return (
+  const modal = (
     <div
-      className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/80 backdrop-blur-md p-4 animate-in fade-in duration-200 select-none"
+      className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200 select-none"
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-sm rounded-3xl bg-[var(--surface)] border border-[var(--border)] p-5 shadow-2xl flex flex-col space-y-4 animate-in zoom-in-95 duration-200"
+        className="relative my-auto w-full max-w-sm max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-3xl bg-[var(--surface)] border border-[var(--border)] p-4 sm:p-5 shadow-2xl flex flex-col space-y-4 animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -363,6 +364,8 @@ const SaveToCollectionModal = ({ isOpen, onClose, post, onSaved, onUnsaved }) =>
       </div>
     </div>
   );
+
+  return typeof document !== "undefined" ? createPortal(modal, document.body) : modal;
 };
 
 export default SaveToCollectionModal;

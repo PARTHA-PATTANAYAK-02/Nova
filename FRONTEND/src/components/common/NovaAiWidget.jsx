@@ -120,7 +120,8 @@ const NovaAiWidget = () => {
             style={{ transformOrigin: "calc(100% - 24px) 100%" }}
             className="
               nova-ai-drawer fixed z-[10020] overflow-hidden will-change-transform
-              inset-x-3 bottom-[calc(8.75rem+env(safe-area-inset-bottom,0px))] h-[min(68dvh,540px)]
+              inset-x-3 bottom-[calc(8.25rem+env(safe-area-inset-bottom,0px))]
+              h-[min(64dvh,540px,calc(100dvh-9.25rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)))]
               md:inset-x-auto md:right-6 md:bottom-[5.25rem] md:w-[390px] md:h-[min(72dvh,580px)]
               rounded-3xl border border-[var(--border)]
               bg-[var(--surface)] shadow-[0_28px_70px_-14px_rgba(0,0,0,0.68)]

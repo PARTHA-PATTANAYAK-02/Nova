@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 // eslint-disable-next-line no-unused-vars -- used in JSX as <motion.*>
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -202,7 +203,7 @@ const StoryCardModal = ({ isOpen, onClose, post, profile, postUrl }) => {
     }
   };
 
-  return (
+  const content = (
     <AnimatePresence>
       {isOpen && targetEntity && (
         <motion.div
@@ -211,7 +212,7 @@ const StoryCardModal = ({ isOpen, onClose, post, profile, postUrl }) => {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18, ease: "easeOut" }}
-          className="fixed inset-0 z-[10050] flex items-center justify-center p-3 sm:p-5 bg-black/75 backdrop-blur-md"
+          className="fixed inset-0 z-[10050] flex items-center justify-center p-3 sm:p-5 bg-black/75 backdrop-blur-md overflow-y-auto"
           onClick={onClose}
           role="dialog"
           aria-modal="true"
@@ -234,11 +235,11 @@ const StoryCardModal = ({ isOpen, onClose, post, profile, postUrl }) => {
               filter: "blur(4px)",
               transition: { duration: 0.22, ease: [0.4, 0, 1, 1] },
             }}
-            className="w-full max-w-[820px] max-h-[92dvh] flex flex-col md:flex-row rounded-3xl border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] shadow-2xl overflow-hidden will-change-transform"
+            className="w-full max-w-[820px] max-h-[92dvh] my-auto flex flex-col md:flex-row rounded-3xl border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] shadow-2xl overflow-y-auto md:overflow-hidden will-change-transform"
             onClick={(e) => e.stopPropagation()}
           >
         {/* ═══ LEFT / TOP: LIVE PREVIEW ═══ */}
-        <div className="relative flex-1 min-h-[300px] max-h-[50dvh] md:max-h-[92dvh] bg-[var(--background)]/70 flex items-center justify-center p-4 sm:p-6 overflow-hidden border-b md:border-b-0 md:border-r border-[var(--border)]/60">
+        <div className="relative flex-1 min-h-[220px] sm:min-h-[280px] max-h-[44dvh] md:max-h-[92dvh] bg-[var(--background)]/70 flex items-center justify-center p-4 sm:p-6 overflow-hidden border-b md:border-b-0 md:border-r border-[var(--border)]/60">
           <button
             type="button"
             onClick={onClose}
@@ -484,6 +485,8 @@ const StoryCardModal = ({ isOpen, onClose, post, profile, postUrl }) => {
       )}
     </AnimatePresence>
   );
+
+  return typeof document !== "undefined" ? createPortal(content, document.body) : content;
 };
 
 export default StoryCardModal;

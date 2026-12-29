@@ -216,7 +216,7 @@ const ShareDialog = ({ open, onOpenChange, post }) => {
   return (
     <>
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent showCloseButton={false} className="max-w-[440px] p-0 !gap-0 overflow-hidden rounded-3xl border border-[var(--border)]/70 bg-[var(--surface)]/95 backdrop-blur-2xl shadow-2xl !z-[60]">
+      <DialogContent showCloseButton={false} className="max-w-[440px] p-0 !gap-0 overflow-y-auto overflow-x-hidden rounded-3xl border border-[var(--border)]/70 bg-[var(--surface)]/95 backdrop-blur-2xl shadow-2xl !z-[60]">
         {!isCustomizingStory ? (
           /* ══════════════ STANDARD SHARE VIEW ══════════════ */
           <>
@@ -374,11 +374,11 @@ const ShareDialog = ({ open, onOpenChange, post }) => {
             </div>
 
             {/* Quick action buttons footer */}
-            <div className="px-4 py-3.5 border-t border-[var(--border)]/50 bg-[var(--surface-2)]/40 flex items-center justify-around gap-2">
+            <div className="px-3 sm:px-4 py-3.5 border-t border-[var(--border)]/50 bg-[var(--surface-2)]/40 flex items-center justify-around gap-1 sm:gap-2">
               <button
                 type="button"
                 onClick={handleCopyLink}
-                className="flex-1 flex flex-col items-center gap-1 py-1.5 px-2 rounded-2xl hover:bg-[var(--surface-2)] transition-colors text-[var(--foreground)]"
+                className="flex-1 min-w-0 flex flex-col items-center gap-1 py-1.5 px-1 rounded-2xl hover:bg-[var(--surface-2)] transition-colors text-[var(--foreground)]"
               >
                 <div className="size-9 rounded-full flex items-center justify-center bg-[var(--surface-2)] border border-[var(--border)] text-[var(--foreground)] shadow-sm">
                   {copied ? (
@@ -387,7 +387,7 @@ const ShareDialog = ({ open, onOpenChange, post }) => {
                     <Copy className="size-4" strokeWidth={2} />
                   )}
                 </div>
-                <span className="text-[11.5px] font-medium text-[var(--foreground)]/80">
+                <span className="text-[10.5px] sm:text-[11.5px] font-medium text-[var(--foreground)]/80 whitespace-nowrap">
                   {copied ? "Copied" : "Copy link"}
                 </span>
               </button>
@@ -395,12 +395,12 @@ const ShareDialog = ({ open, onOpenChange, post }) => {
               <button
                 type="button"
                 onClick={handleNativeShare}
-                className="flex-1 flex flex-col items-center gap-1 py-1.5 px-2 rounded-2xl hover:bg-[var(--surface-2)] transition-colors text-[var(--foreground)]"
+                className="flex-1 min-w-0 flex flex-col items-center gap-1 py-1.5 px-1 rounded-2xl hover:bg-[var(--surface-2)] transition-colors text-[var(--foreground)]"
               >
                 <div className="size-9 rounded-full flex items-center justify-center bg-[var(--surface-2)] border border-[var(--border)] text-[var(--foreground)] shadow-sm">
                   <Share2 className="size-4" strokeWidth={2} />
                 </div>
-                <span className="text-[11.5px] font-medium text-[var(--foreground)]/80">
+                <span className="text-[10.5px] sm:text-[11.5px] font-medium text-[var(--foreground)]/80 whitespace-nowrap">
                   Share via…
                 </span>
               </button>
@@ -411,12 +411,12 @@ const ShareDialog = ({ open, onOpenChange, post }) => {
                   onOpenChange(false);
                   setQrModalOpen(true);
                 }}
-                className="flex-1 flex flex-col items-center gap-1 py-1.5 px-2 rounded-2xl hover:bg-[var(--surface-2)] transition-colors text-[var(--foreground)]"
+                className="flex-1 min-w-0 flex flex-col items-center gap-1 py-1.5 px-1 rounded-2xl hover:bg-[var(--surface-2)] transition-colors text-[var(--foreground)]"
               >
                 <div className="size-9 rounded-full flex items-center justify-center bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 shadow-sm">
                   <QrCode className="size-4" strokeWidth={2} />
                 </div>
-                <span className="text-[11.5px] font-medium text-[var(--foreground)]/80">
+                <span className="text-[10.5px] sm:text-[11.5px] font-medium text-[var(--foreground)]/80 whitespace-nowrap">
                   QR Code
                 </span>
               </button>
@@ -427,12 +427,12 @@ const ShareDialog = ({ open, onOpenChange, post }) => {
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex-1 flex flex-col items-center gap-1 py-1.5 px-2 rounded-2xl hover:bg-[var(--surface-2)] transition-colors text-[var(--foreground)]"
+                className="flex-1 min-w-0 flex flex-col items-center gap-1 py-1.5 px-1 rounded-2xl hover:bg-[var(--surface-2)] transition-colors text-[var(--foreground)]"
               >
                 <div className="size-9 rounded-full flex items-center justify-center bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 shadow-sm">
                   <MessageCircle className="size-4" strokeWidth={2} />
                 </div>
-                <span className="text-[11.5px] font-medium text-[var(--foreground)]/80">
+                <span className="text-[10.5px] sm:text-[11.5px] font-medium text-[var(--foreground)]/80 whitespace-nowrap">
                   WhatsApp
                 </span>
               </a>

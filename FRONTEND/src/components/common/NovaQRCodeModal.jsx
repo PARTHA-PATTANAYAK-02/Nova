@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import QRCode from "qrcode";
 import {
   DownloadIcon,
@@ -185,13 +186,13 @@ const NovaQRCodeModal = ({
     toast.success("QR Code downloaded!");
   };
 
-  return (
+  const modal = (
     <div
-      className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/85 backdrop-blur-md p-3 select-none overflow-hidden animate-in fade-in duration-150"
+      className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/85 backdrop-blur-md p-3 sm:p-4 select-none overflow-y-auto animate-in fade-in duration-150"
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-[320px] sm:max-w-[340px] rounded-3xl bg-[var(--surface)] border border-[var(--border)] p-4 sm:p-5 shadow-2xl flex flex-col items-center animate-in zoom-in-95 duration-150"
+        className="relative my-auto w-full max-w-[340px] max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-3xl bg-[var(--surface)] border border-[var(--border)] p-4 sm:p-5 shadow-2xl flex flex-col items-center animate-in zoom-in-95 duration-150"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Close Button */}
@@ -244,7 +245,7 @@ const NovaQRCodeModal = ({
           />
           <canvas
             ref={canvasRef}
-            className="size-44 sm:size-48 rounded-xl block"
+            className="size-[min(176px,54vw)] sm:size-48 rounded-xl block"
           />
 
           {/* Central Logo Stamp */}
@@ -326,6 +327,8 @@ const NovaQRCodeModal = ({
       </div>
     </div>
   );
+
+  return typeof document !== "undefined" ? createPortal(modal, document.body) : modal;
 };
 
 export default NovaQRCodeModal;

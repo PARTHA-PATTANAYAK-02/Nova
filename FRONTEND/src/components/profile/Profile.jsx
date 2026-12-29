@@ -2169,7 +2169,7 @@ const Profile = () => {
 
       {/* ═══ Create Story Highlight Dialog ═══ */}
       <Dialog open={newHighlightOpen} onOpenChange={setNewHighlightOpen}>
-        <DialogContent className="w-full max-w-md p-0 overflow-hidden border border-white/10 bg-[#161722]/95 backdrop-blur-2xl rounded-3xl shadow-[0_32px_80px_rgba(0,0,0,0.85)]">
+        <DialogContent className="max-w-md p-0 overflow-y-auto overflow-x-hidden border border-white/10 bg-[#161722]/95 backdrop-blur-2xl rounded-3xl shadow-[0_32px_80px_rgba(0,0,0,0.85)]">
           <div className="flex items-center justify-between px-5 py-4 border-b border-white/10 bg-white/5">
             <div className="flex items-center gap-2.5">
               <div className="size-8 rounded-full bg-gradient-to-tr from-amber-500 via-pink-500 to-purple-600 flex items-center justify-center text-white shadow-md">

@@ -62,7 +62,7 @@ const QuotePostModal = ({ isOpen, onClose, post }) => {
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-[460px] p-0 rounded-3xl bg-[#0e1122]/95 border border-white/10 backdrop-blur-2xl shadow-2xl overflow-hidden select-none">
+      <DialogContent className="max-w-[460px] p-0 rounded-3xl bg-[#0e1122]/95 border border-white/10 backdrop-blur-2xl shadow-2xl overflow-y-auto overflow-x-hidden select-none">
         <DialogHeader className="px-5 py-3.5 border-b border-white/10 flex items-center justify-between">
           <DialogTitle className="text-sm font-bold text-white flex items-center gap-2">
             <span className="p-1 rounded-lg bg-emerald-500/15 text-emerald-400">
