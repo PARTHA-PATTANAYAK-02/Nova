@@ -19,6 +19,40 @@ import {
 
 const getId = (v) => (typeof v === "object" ? v?._id : v)?.toString();
 
+const VIDEO_EXT_RE = /\.(mp4|mov|webm|mkv|m4v)(\?.*)?$/i;
+
+const toCloudinaryVideoThumb = (url = "") => {
+  if (!url || typeof url !== "string") return "";
+  if (url.includes("res.cloudinary.com") && url.includes("/video/upload/")) {
+    return url
+      .replace("/video/upload/", "/video/upload/so_0,w_200,h_200,c_fill,q_auto/")
+      .replace(VIDEO_EXT_RE, ".jpg");
+  }
+  return "";
+};
+
+const getLatestStoryThumbnail = (story, fallbackAvatar = "") => {
+  const items = story?.items || [];
+  if (items.length === 0) return fallbackAvatar;
+
+  const latest = items.reduce((newest, cur) => {
+    const tCur = new Date(cur?.createdAt || 0).getTime();
+    const tNew = new Date(newest?.createdAt || 0).getTime();
+    return tCur >= tNew ? cur : newest;
+  }, items[0]);
+
+  const rawUrl = latest?.image || latest?.sharedPost?.image || "";
+  const isVideo =
+    latest?.mediaType === "video" ||
+    (!latest?.mediaType && latest?.sharedPost?.mediaType === "video") ||
+    VIDEO_EXT_RE.test(rawUrl);
+
+  if (isVideo) {
+    return toCloudinaryVideoThumb(rawUrl) || fallbackAvatar;
+  }
+  return rawUrl || fallbackAvatar;
+};
+
 const StoriesBar = () => {
   const { user, viewedStoryItemIds } = useSelector((s) => s.auth);
   const navigate = useNavigate();
@@ -166,7 +200,10 @@ const StoriesBar = () => {
                   >
                     <span className="block rounded-full bg-[var(--background)] p-[2px]">
                       <Avatar className="size-16">
-                        <AvatarImage src={user?.profilePicture} />
+                        <AvatarImage
+                          src={getLatestStoryThumbnail(myStory, user?.profilePicture)}
+                          className="object-cover"
+                        />
                         <AvatarFallback>{initial}</AvatarFallback>
                       </Avatar>
                     </span>
@@ -224,7 +261,10 @@ const StoriesBar = () => {
               >
                 <span className="block rounded-full bg-[var(--background)] p-[2px]">
                   <Avatar className="size-16">
-                    <AvatarImage src={story.user.profilePicture} />
+                    <AvatarImage
+                      src={getLatestStoryThumbnail(story, story.user.profilePicture)}
+                      className="object-cover"
+                    />
                     <AvatarFallback>
                       {getDisplayName(story.user, "U").charAt(0).toUpperCase()}
                     </AvatarFallback>
