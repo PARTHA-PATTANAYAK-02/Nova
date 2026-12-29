@@ -32,11 +32,48 @@ import StoryCardModal from "@/components/feed/StoryCardModal";
 import { apiUrl } from "@/lib/api";
 import { getDisplayName, getErrorMessage } from "@/lib/utils";
 import { playMessageSound } from "@/lib/sound";
+import { dismissActiveInput, wasInputRecentlyBlurred } from "@/hooks/useBackButtonClose";
 
 const STORY_QUICK_EMOJIS = ["🔥", "❤️", "😍", "😂", "✨", "💯", "👏"];
 
 const ShareDialog = ({ open, onOpenChange, post }) => {
   const [search, setSearch] = useState("");
+  const [isSearchFocused, setIsSearchFocused] = useState(false);
+  const [viewportMaxH, setViewportMaxH] = useState(null);
+  const searchInputRef = useRef(null);
+  const closeTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current) {
+        window.clearTimeout(closeTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Blur any focused input BEFORE unmounting the dialog so mobile keyboards
+  // (iOS Safari, Android Chrome, WebViews) always receive blur/focusout cleanly.
+  const handleDialogOpenChange = (nextOpen) => {
+    if (nextOpen) {
+      onOpenChange(true);
+      return;
+    }
+    const hadFocusedInput = dismissActiveInput();
+    searchInputRef.current?.blur?.();
+    setIsSearchFocused(false);
+    if (closeTimerRef.current) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    if (hadFocusedInput || wasInputRecentlyBlurred()) {
+      closeTimerRef.current = window.setTimeout(() => {
+        closeTimerRef.current = null;
+        onOpenChange(false);
+      }, 60);
+    } else {
+      onOpenChange(false);
+    }
+  };
   const [searchResults, setSearchResults] = useState([]);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchLoadingMore, setSearchLoadingMore] = useState(false);
@@ -63,10 +100,12 @@ const ShareDialog = ({ open, onOpenChange, post }) => {
 
   const { user, suggestedUsers } = useSelector((s) => s.auth);
 
-  // Reset customizer state when dialog opens or closes
+  // Reset customizer & search focus state when dialog opens or closes
   useEffect(() => {
     if (!open) {
       setIsCustomizingStory(false);
+      setIsSearchFocused(false);
+      setSearch("");
       setStoryCaption("");
       setStoryAudience("public");
       setStorySaveToHighlight(false);
@@ -74,6 +113,31 @@ const ShareDialog = ({ open, onOpenChange, post }) => {
       setNewHighlightName("");
     }
   }, [open]);
+
+  // Fit dialog cleanly inside the visible viewport when mobile virtual keyboard opens
+  useEffect(() => {
+    if (!open || typeof window === "undefined" || !window.visualViewport) {
+      setViewportMaxH(null);
+      return undefined;
+    }
+
+    const updateHeight = () => {
+      if (window.innerWidth >= 768) {
+        setViewportMaxH(null);
+        return;
+      }
+      const vvHeight = window.visualViewport?.height || window.innerHeight;
+      setViewportMaxH(Math.max(240, Math.round(vvHeight - 24)));
+    };
+
+    updateHeight();
+    window.visualViewport.addEventListener("resize", updateHeight);
+    return () => {
+      window.visualViewport?.removeEventListener("resize", updateHeight);
+    };
+  }, [open]);
+
+  const isSearchActive = isSearchFocused || search.trim().length > 0;
 
   // Load existing highlights when entering story customizer
   useEffect(() => {
@@ -309,99 +373,122 @@ const ShareDialog = ({ open, onOpenChange, post }) => {
 
   return (
     <>
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent showCloseButton={false} className="max-w-[440px] p-0 !gap-0 overflow-y-auto overflow-x-hidden rounded-3xl border border-[var(--border)]/70 bg-[var(--surface)]/95 backdrop-blur-2xl shadow-2xl !z-[60]">
+    <Dialog open={open} onOpenChange={handleDialogOpenChange}>
+      <DialogContent
+        showCloseButton={false}
+        style={viewportMaxH ? { maxHeight: `${viewportMaxH}px` } : undefined}
+        className="max-w-[440px] p-0 !gap-0 !flex flex-col max-h-[min(86dvh,640px)] overflow-hidden rounded-3xl border border-[var(--border)]/70 bg-[var(--surface)]/95 backdrop-blur-2xl shadow-2xl !z-[60]"
+      >
         {!isCustomizingStory ? (
           /* ══════════════ STANDARD SHARE VIEW ══════════════ */
           <>
-            <div className="relative flex items-center justify-center px-4 py-3.5 border-b border-[var(--border)]/60 bg-[var(--surface-2)]/20">
+            <div className="relative shrink-0 flex items-center justify-center px-4 py-3 border-b border-[var(--border)]/60 bg-[var(--surface-2)]/20">
               <DialogTitle className="text-[15px] font-semibold tracking-tight text-[var(--foreground)]">
                 Share
               </DialogTitle>
               <button
                 type="button"
-                onClick={() => onOpenChange(false)}
-                className="absolute right-3.5 top-1/2 -translate-y-1/2 size-8 rounded-full flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-2)] transition-colors active:scale-95 cursor-pointer"
+                onClick={() => handleDialogOpenChange(false)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 size-8 rounded-full flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-2)] transition-colors active:scale-95 cursor-pointer"
                 aria-label="Close"
               >
                 <X className="size-4" strokeWidth={2.2} />
               </button>
             </div>
 
-            {/* ═══ ADD POST TO STORY BUTTON (OPENS CUSTOMIZER) ═══ */}
-            <div className="px-4 pt-3.5 pb-1">
-              <button
-                type="button"
-                onClick={() => setIsCustomizingStory(true)}
-                className="w-full min-w-0 flex items-center justify-between gap-2 p-3 rounded-2xl bg-gradient-to-r from-pink-500/15 via-purple-500/10 to-indigo-500/15 border border-pink-500/30 hover:border-pink-500/50 text-[var(--foreground)] active:scale-[0.99] transition-all cursor-pointer group shadow-sm"
-              >
-                <div className="flex min-w-0 flex-1 items-center gap-3">
-                  <div className="size-10 rounded-full p-[2px] bg-gradient-to-tr from-amber-500 via-pink-500 to-purple-600 shrink-0">
+            {/* ═══ COMPACT STORY ACTIONS (AUTO-HIDE WHILE SEARCHING ON MOBILE) ═══ */}
+            {!isSearchActive && (
+              <div className="shrink-0 px-3 sm:px-4 pt-3 pb-1 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsCustomizingStory(true)}
+                  className="min-w-0 flex items-center gap-2.5 p-2.5 rounded-2xl bg-gradient-to-r from-pink-500/15 via-purple-500/10 to-indigo-500/15 border border-pink-500/30 hover:border-pink-500/50 text-[var(--foreground)] active:scale-[0.98] transition-all cursor-pointer group text-left"
+                >
+                  <div className="size-8 rounded-full p-[1.5px] bg-gradient-to-tr from-amber-500 via-pink-500 to-purple-600 shrink-0">
                     <div className="size-full rounded-full bg-[var(--surface)] flex items-center justify-center">
-                      <Sparkles className="size-4 text-pink-500 group-hover:scale-110 transition-transform" />
+                      <Sparkles className="size-3.5 text-pink-500 group-hover:scale-110 transition-transform" />
                     </div>
                   </div>
-                  <div className="min-w-0 text-left">
-                    <p className="truncate text-xs sm:text-[13px] font-semibold text-[var(--foreground)]">
-                      Add post to your story
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-semibold text-[var(--foreground)] leading-tight">
+                      Add to story
                     </p>
-                    <p className="truncate text-[11px] text-[var(--muted-foreground)]">
-                      Customize caption, audience & highlights
+                    <p className="truncate text-[10px] text-[var(--muted-foreground)] mt-0.5 leading-tight">
+                      Customize &amp; post
                     </p>
                   </div>
-                </div>
+                </button>
 
-                <div className="px-3 py-1.5 rounded-full bg-grad-btn text-white text-xs font-semibold shadow-sm flex items-center gap-1.5 shrink-0">
-                  <span>Share</span>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  onOpenChange(false);
-                  setStoryCardOpen(true);
-                }}
-                className="mt-2 w-full min-w-0 flex items-center justify-between gap-2 px-3 py-2.5 rounded-2xl bg-[var(--surface-2)]/70 border border-[var(--border)]/70 hover:border-[var(--primary)]/50 text-[var(--foreground)] active:scale-[0.99] transition-all cursor-pointer group"
-              >
-                <div className="flex min-w-0 flex-1 items-center gap-3">
-                  <div className="size-9 rounded-xl bg-[var(--primary)]/15 border border-[var(--primary)]/25 flex items-center justify-center shrink-0">
-                    <ImageIcon className="size-4 text-[var(--primary)] group-hover:scale-110 transition-transform" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenChange(false);
+                    setStoryCardOpen(true);
+                  }}
+                  className="min-w-0 flex items-center gap-2.5 p-2.5 rounded-2xl bg-[var(--surface-2)]/70 border border-[var(--border)]/70 hover:border-[var(--primary)]/50 text-[var(--foreground)] active:scale-[0.98] transition-all cursor-pointer group text-left"
+                >
+                  <div className="size-8 rounded-xl bg-[var(--primary)]/15 border border-[var(--primary)]/25 flex items-center justify-center shrink-0">
+                    <ImageIcon className="size-3.5 text-[var(--primary)] group-hover:scale-110 transition-transform" />
                   </div>
-                  <div className="text-left min-w-0">
-                    <p className="text-xs sm:text-[13px] font-semibold text-[var(--foreground)] truncate">
-                      Create Story Card (9:16 PNG)
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-semibold text-[var(--foreground)] leading-tight">
+                      Story Card
                     </p>
-                    <p className="text-[11px] text-[var(--muted-foreground)] truncate">
-                      Theme-matched card for WhatsApp &amp; IG Status
+                    <p className="truncate text-[10px] text-[var(--muted-foreground)] mt-0.5 leading-tight">
+                      9:16 PNG card
                     </p>
                   </div>
-                </div>
-                <span className="px-2.5 py-1 rounded-full bg-[var(--primary)]/15 text-[var(--primary)] text-[10.5px] font-semibold shrink-0">
-                  Create
-                </span>
-              </button>
-            </div>
+                </button>
+              </div>
+            )}
 
             {/* Search friend */}
-            <div className="px-4 pt-2.5 pb-2">
-              <div className="flex items-center gap-2.5 px-3 py-2 rounded-2xl bg-[var(--surface-2)]/80 border border-[var(--border)]/60 text-sm">
-                <Search className="size-4 text-[var(--muted-foreground)]" />
+            <div className="shrink-0 px-3 sm:px-4 pt-2.5 pb-2 flex items-center gap-2">
+              <div className="flex flex-1 min-w-0 items-center gap-2 px-3 py-2 rounded-2xl bg-[var(--surface-2)]/80 border border-[var(--border)]/60 focus-within:bg-[var(--surface-2)] focus-within:border-[var(--primary)]/60 focus-within:ring-2 focus-within:ring-[var(--primary)]/20 text-sm transition-all">
+                <Search className="size-4 shrink-0 text-[var(--muted-foreground)]" />
                 <input
+                  ref={searchInputRef}
                   type="text"
                   value={search}
+                  onFocus={() => setIsSearchFocused(true)}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search people to send…"
                   className="min-w-0 flex-1 bg-transparent text-[13.5px] outline-none placeholder:text-[var(--muted-foreground)] text-[var(--foreground)]"
                 />
-                {searchLoading && (
+                {searchLoading ? (
                   <Loader2 className="size-4 shrink-0 animate-spin text-[var(--primary)]" />
-                )}
+                ) : search ? (
+                  <button
+                    type="button"
+                    aria-label="Clear search"
+                    onClick={() => {
+                      setSearch("");
+                      searchInputRef.current?.focus();
+                    }}
+                    className="p-0.5 rounded-full text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer shrink-0"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                ) : null}
               </div>
+
+              {isSearchActive && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearch("");
+                    setIsSearchFocused(false);
+                    searchInputRef.current?.blur();
+                  }}
+                  className="shrink-0 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-[var(--primary)] hover:bg-[var(--primary)]/10 transition-colors cursor-pointer"
+                >
+                  Done
+                </button>
+              )}
             </div>
 
-            {/* Friends list */}
-            <div className="min-w-0 max-h-[240px] overflow-y-auto px-3 py-1 space-y-1 scroll-hide">
+            {/* Friends list — gets full remaining height cleanly */}
+            <div className="flex-1 min-h-0 min-w-0 overflow-y-auto px-3 py-1 space-y-1 scroll-hide">
               {filteredUsers.length > 0 ? (
                 filteredUsers.map((candidate) => {
                   const name = getDisplayName(candidate);
@@ -493,36 +580,56 @@ const ShareDialog = ({ open, onOpenChange, post }) => {
               )}
             </div>
 
-            {/* Quick action buttons footer */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 px-3 sm:px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] border-t border-[var(--border)]/50 bg-[var(--surface-2)]/40 gap-x-1 gap-y-2 sm:gap-2">
+            {/* Quick action buttons footer — always accessible, slims to icon bar while searching */}
+            <div
+              className={`shrink-0 grid grid-cols-4 border-t border-[var(--border)]/50 bg-[var(--surface-2)]/40 transition-all ${
+                isSearchActive ? "px-2 py-2 gap-1" : "px-2 sm:px-3 py-2.5 gap-1"
+              }`}
+            >
               <button
                 type="button"
                 onClick={handleCopyLink}
-                className="flex-1 min-w-0 flex flex-col items-center gap-1 py-1.5 px-1 rounded-2xl hover:bg-[var(--surface-2)] transition-colors text-[var(--foreground)]"
+                title={copied ? "Copied" : "Copy link"}
+                aria-label={copied ? "Copied link" : "Copy link"}
+                className="min-w-0 flex flex-col items-center justify-center gap-1 py-1 px-1 rounded-2xl hover:bg-[var(--surface-2)] active:scale-95 transition-all text-[var(--foreground)] cursor-pointer"
               >
-                <div className="size-9 rounded-full flex items-center justify-center bg-[var(--surface-2)] border border-[var(--border)] text-[var(--foreground)] shadow-sm">
+                <div
+                  className={`${
+                    isSearchActive ? "size-8" : "size-9"
+                  } rounded-full flex items-center justify-center bg-[var(--surface-2)] border border-[var(--border)] text-[var(--foreground)] shadow-sm transition-all`}
+                >
                   {copied ? (
                     <Check className="size-4 text-emerald-500" strokeWidth={2.5} />
                   ) : (
                     <Copy className="size-4" strokeWidth={2} />
                   )}
                 </div>
-                <span className="text-[10.5px] sm:text-[11.5px] font-medium text-[var(--foreground)]/80 whitespace-nowrap">
-                  {copied ? "Copied" : "Copy link"}
-                </span>
+                {!isSearchActive && (
+                  <span className="text-[10.5px] sm:text-[11px] font-medium text-[var(--foreground)]/80 whitespace-nowrap">
+                    {copied ? "Copied" : "Copy link"}
+                  </span>
+                )}
               </button>
 
               <button
                 type="button"
                 onClick={handleNativeShare}
-                className="flex-1 min-w-0 flex flex-col items-center gap-1 py-1.5 px-1 rounded-2xl hover:bg-[var(--surface-2)] transition-colors text-[var(--foreground)]"
+                title="Share via…"
+                aria-label="Share via other apps"
+                className="min-w-0 flex flex-col items-center justify-center gap-1 py-1 px-1 rounded-2xl hover:bg-[var(--surface-2)] active:scale-95 transition-all text-[var(--foreground)] cursor-pointer"
               >
-                <div className="size-9 rounded-full flex items-center justify-center bg-[var(--surface-2)] border border-[var(--border)] text-[var(--foreground)] shadow-sm">
+                <div
+                  className={`${
+                    isSearchActive ? "size-8" : "size-9"
+                  } rounded-full flex items-center justify-center bg-[var(--surface-2)] border border-[var(--border)] text-[var(--foreground)] shadow-sm transition-all`}
+                >
                   <Share2 className="size-4" strokeWidth={2} />
                 </div>
-                <span className="text-[10.5px] sm:text-[11.5px] font-medium text-[var(--foreground)]/80 whitespace-nowrap">
-                  Share via…
-                </span>
+                {!isSearchActive && (
+                  <span className="text-[10.5px] sm:text-[11px] font-medium text-[var(--foreground)]/80 whitespace-nowrap">
+                    Share
+                  </span>
+                )}
               </button>
 
               <button
@@ -531,14 +638,22 @@ const ShareDialog = ({ open, onOpenChange, post }) => {
                   onOpenChange(false);
                   setQrModalOpen(true);
                 }}
-                className="flex-1 min-w-0 flex flex-col items-center gap-1 py-1.5 px-1 rounded-2xl hover:bg-[var(--surface-2)] transition-colors text-[var(--foreground)]"
+                title="QR Code"
+                aria-label="Open QR Code"
+                className="min-w-0 flex flex-col items-center justify-center gap-1 py-1 px-1 rounded-2xl hover:bg-[var(--surface-2)] active:scale-95 transition-all text-[var(--foreground)] cursor-pointer"
               >
-                <div className="size-9 rounded-full flex items-center justify-center bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 shadow-sm">
+                <div
+                  className={`${
+                    isSearchActive ? "size-8" : "size-9"
+                  } rounded-full flex items-center justify-center bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 shadow-sm transition-all`}
+                >
                   <QrCode className="size-4" strokeWidth={2} />
                 </div>
-                <span className="text-[10.5px] sm:text-[11.5px] font-medium text-[var(--foreground)]/80 whitespace-nowrap">
-                  QR Code
-                </span>
+                {!isSearchActive && (
+                  <span className="text-[10.5px] sm:text-[11px] font-medium text-[var(--foreground)]/80 whitespace-nowrap">
+                    QR Code
+                  </span>
+                )}
               </button>
 
               <a
@@ -547,21 +662,29 @@ const ShareDialog = ({ open, onOpenChange, post }) => {
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex-1 min-w-0 flex flex-col items-center gap-1 py-1.5 px-1 rounded-2xl hover:bg-[var(--surface-2)] transition-colors text-[var(--foreground)]"
+                title="WhatsApp"
+                aria-label="Share on WhatsApp"
+                className="min-w-0 flex flex-col items-center justify-center gap-1 py-1 px-1 rounded-2xl hover:bg-[var(--surface-2)] active:scale-95 transition-all text-[var(--foreground)]"
               >
-                <div className="size-9 rounded-full flex items-center justify-center bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 shadow-sm">
+                <div
+                  className={`${
+                    isSearchActive ? "size-8" : "size-9"
+                  } rounded-full flex items-center justify-center bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 shadow-sm transition-all`}
+                >
                   <MessageCircle className="size-4" strokeWidth={2} />
                 </div>
-                <span className="text-[10.5px] sm:text-[11.5px] font-medium text-[var(--foreground)]/80 whitespace-nowrap">
-                  WhatsApp
-                </span>
+                {!isSearchActive && (
+                  <span className="text-[10.5px] sm:text-[11px] font-medium text-[var(--foreground)]/80 whitespace-nowrap">
+                    WhatsApp
+                  </span>
+                )}
               </a>
             </div>
           </>
         ) : (
           /* ══════════════ STORY RESHARE CUSTOMIZER VIEW ══════════════ */
-          <div className="animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border)]/50 bg-[var(--surface-2)]/30">
+          <div className="flex flex-col flex-1 min-h-0 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div className="shrink-0 flex items-center justify-between px-4 py-3 border-b border-[var(--border)]/50 bg-[var(--surface-2)]/30">
               <button
                 type="button"
                 onClick={() => setIsCustomizingStory(false)}
@@ -575,7 +698,7 @@ const ShareDialog = ({ open, onOpenChange, post }) => {
               </h3>
               <button
                 type="button"
-                onClick={() => onOpenChange(false)}
+                onClick={() => handleDialogOpenChange(false)}
                 className="size-7 rounded-full flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
                 aria-label="Close"
               >
@@ -583,7 +706,7 @@ const ShareDialog = ({ open, onOpenChange, post }) => {
               </button>
             </div>
 
-            <div className="p-4 space-y-4 max-h-[75vh] overflow-y-auto scroll-hide">
+            <div className="flex-1 min-h-0 p-4 space-y-4 overflow-y-auto scroll-hide">
               {/* Instagram-style Post Reshare Card Preview */}
               <div className="p-3 rounded-2xl bg-[var(--surface-2)]/80 border border-[var(--border)]/70 shadow-sm flex items-center gap-3">
                 {collaborators.length > 0 ? (

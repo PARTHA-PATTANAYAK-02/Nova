@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 import { toast } from "sonner";
 import { Check, Copy, Loader2, Search, Send, Share2, Zap } from "lucide-react";
@@ -11,6 +11,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { apiUrl } from "@/lib/api";
 import { getDisplayName, getErrorMessage } from "@/lib/utils";
+import { dismissActiveInput, wasInputRecentlyBlurred } from "@/hooks/useBackButtonClose";
 
 const SharePulseDialog = ({ open, onOpenChange, pulse }) => {
   const [query, setQuery] = useState("");
@@ -18,6 +19,33 @@ const SharePulseDialog = ({ open, onOpenChange, pulse }) => {
   const [loading, setLoading] = useState(false);
   const [sendingId, setSendingId] = useState("");
   const [sentMap, setSentMap] = useState({});
+  const closeTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current);
+    };
+  }, []);
+
+  const handleDialogOpenChange = (nextOpen) => {
+    if (nextOpen) {
+      onOpenChange(true);
+      return;
+    }
+    const hadFocusedInput = dismissActiveInput();
+    if (closeTimerRef.current) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    if (hadFocusedInput || wasInputRecentlyBlurred()) {
+      closeTimerRef.current = window.setTimeout(() => {
+        closeTimerRef.current = null;
+        onOpenChange(false);
+      }, 60);
+    } else {
+      onOpenChange(false);
+    }
+  };
 
   useEffect(() => {
     if (!open) {
@@ -143,7 +171,7 @@ const SharePulseDialog = ({ open, onOpenChange, pulse }) => {
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleDialogOpenChange}>
       <DialogContent className="max-w-sm rounded-3xl bg-[var(--surface)] border border-[var(--border)] p-4 gap-3 shadow-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base font-bold text-[var(--foreground)]">

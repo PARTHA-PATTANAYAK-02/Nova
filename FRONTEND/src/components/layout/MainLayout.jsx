@@ -8,6 +8,7 @@ import ScrollToTopButton from "@/components/common/ScrollToTopButton";
 import NovaAiWidget from "@/components/common/NovaAiWidget";
 import ScrollManager from "@/components/common/ScrollManager";
 import RouteProgressBar from "@/components/common/RouteProgressBar";
+import { dismissActiveInput } from "@/hooks/useBackButtonClose";
 
 const MainLayout = ({ children }) => {
   const { pathname } = useLocation();
@@ -15,6 +16,11 @@ const MainLayout = ({ children }) => {
   const isPostPage = pathname.startsWith("/post/");
   const isReelsPage = pathname === "/reels";
   const isNoScrollPage = isChatPage || isPostPage || isReelsPage;
+
+  // Always dismiss any stuck mobile virtual keyboard when navigating between routes
+  useEffect(() => {
+    dismissActiveInput();
+  }, [pathname]);
 
   // Global mobile virtual-keyboard flag on <html> so ALL floating UI, modals,
   // drawers, and <main> padding react cleanly across every route (including /chat).

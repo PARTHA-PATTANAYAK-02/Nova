@@ -1261,11 +1261,24 @@ body[data-theme-accent="solid-slate"] {
     outline: none;
   }
 
-  :focus-visible {
+  :focus-visible:not(input):not(textarea):not(select):not([contenteditable="true"]):not([contenteditable=""]) {
     outline: none;
     box-shadow:
       0 0 0 2px var(--background),
       0 0 0 4px color-mix(in srgb, var(--primary) 45%, transparent);
+  }
+
+  input:focus,
+  input:focus-visible,
+  textarea:focus,
+  textarea:focus-visible,
+  select:focus,
+  select:focus-visible,
+  [contenteditable="true"]:focus,
+  [contenteditable="true"]:focus-visible,
+  [contenteditable=""]:focus,
+  [contenteditable=""]:focus-visible {
+    outline: none;
   }
 
   ::selection {

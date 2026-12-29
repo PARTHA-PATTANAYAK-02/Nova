@@ -5,7 +5,7 @@ import { useLocation } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { X } from "lucide-react";
 import NovaAiPanel, { NovaAiOrb } from "@/components/chat/NovaAiPanel";
-import { useBackButtonClose } from "@/hooks/useBackButtonClose";
+import { dismissActiveInput, useBackButtonClose } from "@/hooks/useBackButtonClose";
 
 const NovaAiWidget = () => {
   const { pathname } = useLocation();
@@ -16,11 +16,17 @@ const NovaAiWidget = () => {
 
   const isChatPage = pathname === "/chat";
 
-  useBackButtonClose(open && !isChatPage, () => setOpen(false));
+  const closeDrawer = () => {
+    dismissActiveInput(drawerRef.current);
+    setOpen(false);
+  };
+
+  useBackButtonClose(open && !isChatPage, closeDrawer);
 
   // Close drawer when navigating into /chat (which has the pinned Nova AI thread)
   useEffect(() => {
     if (isChatPage && open) {
+      dismissActiveInput(drawerRef.current);
       setOpen(false);
     }
   }, [isChatPage, open]);
@@ -36,7 +42,10 @@ const NovaAiWidget = () => {
   useEffect(() => {
     if (!open) return undefined;
     const onKeyDown = (e) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") {
+        dismissActiveInput(drawerRef.current);
+        setOpen(false);
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -53,6 +62,7 @@ const NovaAiWidget = () => {
       ) {
         return;
       }
+      dismissActiveInput(drawerRef.current);
       setOpen(false);
     };
     document.addEventListener("mousedown", handlePointerDown);
@@ -77,7 +87,7 @@ const NovaAiWidget = () => {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.25, ease: "easeOut" }}
             className="fixed inset-0 z-[10010] bg-black/50 backdrop-blur-[3px] md:hidden"
-            onClick={() => setOpen(false)}
+            onClick={closeDrawer}
             aria-hidden="true"
           />
         )}
@@ -131,7 +141,7 @@ const NovaAiWidget = () => {
               user={user}
               showWindow={open}
               embedded
-              onClose={() => setOpen(false)}
+              onClose={closeDrawer}
             />
           </motion.div>
         )}
@@ -141,7 +151,10 @@ const NovaAiWidget = () => {
       <motion.button
         ref={orbRef}
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          if (open) closeDrawer();
+          else setOpen(true);
+        }}
         whileHover={{ scale: 1.07 }}
         whileTap={{ scale: 0.9 }}
         aria-label={open ? "Close Nova AI Assistant" : "Open Nova AI Assistant"}

@@ -41,6 +41,44 @@ export const subscribePwaInstallChange = (callback) => {
   return () => installListeners.delete(callback);
 };
 
+// Shared reactive update flag — ONLY ever becomes true inside the installed PWA app
+// (isStandaloneApp() === true). Regular browser tabs update on normal refresh.
+let pwaUpdateAvailable = false;
+let activeSwRegistration = null;
+const updateListeners = new Set();
+
+const notifyUpdateListeners = () => {
+  updateListeners.forEach((fn) => fn());
+};
+
+const setPwaUpdateAvailable = (next) => {
+  if (!isStandaloneApp()) return;
+  const val = Boolean(next);
+  if (pwaUpdateAvailable === val) return;
+  pwaUpdateAvailable = val;
+  notifyUpdateListeners();
+};
+
+export const getPwaUpdateSnapshot = () =>
+  isStandaloneApp() ? pwaUpdateAvailable : false;
+
+export const subscribePwaUpdate = (callback) => {
+  updateListeners.add(callback);
+  return () => updateListeners.delete(callback);
+};
+
+export const applyPwaUpdate = () => {
+  try {
+    if (activeSwRegistration?.waiting) {
+      activeSwRegistration.waiting.postMessage({ type: "SKIP_WAITING" });
+    }
+  } catch {
+    // Fallback straight to reload
+  }
+  setPwaUpdateAvailable(false);
+  window.location.reload();
+};
+
 const isRecentlyDismissed = () => {
   try {
     const raw = localStorage.getItem(DISMISS_KEY);
@@ -67,19 +105,35 @@ const PwaManager = () => {
   const [installed, setInstalled] = useState(isStandaloneApp);
   const [bannerDismissed, setBannerDismissed] = useState(isRecentlyDismissed);
   const [showIosHint, setShowIosHint] = useState(false);
-  const [updateReady, setUpdateReady] = useState(false);
+  const [updateReady, setUpdateReady] = useState(getPwaUpdateSnapshot);
+  const [updatePillDismissed, setUpdatePillDismissed] = useState(false);
   const [showPushPrompt, setShowPushPrompt] = useState(false);
   const [pushPromptBusy, setPushPromptBusy] = useState(false);
 
   const [swRegistration, setSwRegistration] = useState(null);
 
+  useEffect(() => {
+    return subscribePwaUpdate(() => {
+      const available = getPwaUpdateSnapshot();
+      setUpdateReady(available);
+      if (available) setUpdatePillDismissed(false);
+    });
+  }, []);
+
   useRegisterSW({
     onRegisteredSW(_swUrl, registration) {
       if (!registration) return;
+      activeSwRegistration = registration;
       setSwRegistration(registration);
       // Only the installed PWA needs proactive update checks; browser tabs
       // naturally pick up a deployment on their next normal refresh.
-      if (isStandaloneApp() && (typeof navigator === "undefined" || navigator.onLine)) {
+      if (!isStandaloneApp()) return;
+
+      if (registration.waiting) {
+        setPwaUpdateAvailable(true);
+      }
+
+      if (typeof navigator === "undefined" || navigator.onLine) {
         registration.update().catch(() => {});
       }
     },
@@ -92,8 +146,27 @@ const PwaManager = () => {
   useEffect(() => {
     if (!swRegistration || !isStandaloneApp()) return undefined;
 
+    const handleUpdateFound = () => {
+      const installing = swRegistration.installing;
+      if (!installing) return;
+      const handleStateChange = () => {
+        if (
+          installing.state === "installed" &&
+          typeof navigator !== "undefined" &&
+          navigator.serviceWorker?.controller
+        ) {
+          setPwaUpdateAvailable(true);
+        }
+      };
+      installing.addEventListener("statechange", handleStateChange);
+    };
+
     const checkUpdate = () => {
       if (typeof navigator !== "undefined" && !navigator.onLine) return;
+      if (swRegistration.waiting) {
+        setPwaUpdateAvailable(true);
+        return;
+      }
       swRegistration.update().catch(() => {});
     };
 
@@ -102,6 +175,7 @@ const PwaManager = () => {
     };
 
     const intervalId = window.setInterval(checkUpdate, 60 * 60 * 1000);
+    swRegistration.addEventListener("updatefound", handleUpdateFound);
     document.addEventListener("visibilitychange", handleVisibility);
     window.addEventListener("focus", checkUpdate);
     window.addEventListener("pageshow", checkUpdate);
@@ -109,6 +183,7 @@ const PwaManager = () => {
 
     return () => {
       window.clearInterval(intervalId);
+      swRegistration.removeEventListener("updatefound", handleUpdateFound);
       document.removeEventListener("visibilitychange", handleVisibility);
       window.removeEventListener("focus", checkUpdate);
       window.removeEventListener("pageshow", checkUpdate);
@@ -116,7 +191,8 @@ const PwaManager = () => {
     };
   }, [swRegistration]);
 
-  // Reload only an installed PWA when a newer Service Worker takes control.
+  // Show the update indicator (red dot + pill) ONLY in the installed PWA when a
+  // newer Service Worker takes control — without unexpectedly losing scroll/drafts.
   // Regular browser tabs pick up the current deployment on a normal refresh.
   useEffect(() => {
     if (
@@ -128,39 +204,10 @@ const PwaManager = () => {
     }
 
     const hadController = Boolean(navigator.serviceWorker.controller);
-    let handled = false;
-
-    const isUserTyping = () => {
-      const el = document.activeElement;
-      if (!el) return false;
-      const tag = el.tagName?.toLowerCase();
-      return tag === "input" || tag === "textarea" || el.isContentEditable;
-    };
 
     const handleControllerChange = () => {
-      if (!hadController || handled) return;
-      handled = true;
-
-      if (isUserTyping()) {
-        setUpdateReady(true);
-        return;
-      }
-
-      // Guard against accidental reload loops across rapid SW swaps
-      try {
-        const lastReload = Number(sessionStorage.getItem("nova_sw_reloaded_at") || 0);
-        if (Date.now() - lastReload < 15000) {
-          setUpdateReady(true);
-          return;
-        }
-        sessionStorage.setItem("nova_sw_reloaded_at", String(Date.now()));
-      } catch {
-        // Ignore sessionStorage errors
-      }
-
-      window.setTimeout(() => {
-        window.location.reload();
-      }, 150);
+      if (!hadController) return;
+      setPwaUpdateAvailable(true);
     };
 
     navigator.serviceWorker.addEventListener("controllerchange", handleControllerChange);
@@ -304,24 +351,33 @@ const PwaManager = () => {
 
   return (
     <>
-      {/* Shown when an update activates while user is actively typing */}
-      {updateReady && (
+      {/* App-only update pill (red dot stays on Settings/Menu even if dismissed) */}
+      {installed && updateReady && !updatePillDismissed && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed top-[calc(0.75rem+env(safe-area-inset-top,0px))] left-1/2 -translate-x-1/2 z-[9998] animate-in fade-in slide-in-from-top-3 duration-200"
+          className="nova-hide-on-keyboard fixed top-[calc(0.75rem+env(safe-area-inset-top,0px))] left-1/2 -translate-x-1/2 z-[9998] max-w-[calc(100%-1.5rem)] animate-in fade-in slide-in-from-top-3 duration-200"
         >
-          <div className="flex items-center gap-2.5 pl-3.5 pr-2 py-2 rounded-full bg-[var(--surface)]/95 backdrop-blur-xl border border-[var(--primary)]/40 shadow-2xl shadow-black/40">
+          <div className="flex items-center gap-2 pl-3 pr-1.5 py-1.5 rounded-full bg-[var(--surface)]/95 backdrop-blur-xl border border-rose-500/40 shadow-2xl shadow-black/40">
+            <span className="size-2 rounded-full bg-rose-500 animate-pulse shrink-0" />
             <span className="text-xs font-semibold text-[var(--foreground)] whitespace-nowrap">
-              New Nova update ready
+              Update ready
             </span>
             <button
               type="button"
-              onClick={() => window.location.reload()}
+              onClick={applyPwaUpdate}
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] text-[11px] font-bold hover:brightness-110 active:scale-95 transition-all cursor-pointer whitespace-nowrap"
             >
               <RefreshCw className="size-3" />
-              Refresh
+              Update
+            </button>
+            <button
+              type="button"
+              aria-label="Hide update notice"
+              onClick={() => setUpdatePillDismissed(true)}
+              className="p-1 rounded-full text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
+            >
+              <X className="size-3.5" />
             </button>
           </div>
         </div>

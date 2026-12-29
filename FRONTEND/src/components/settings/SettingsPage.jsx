@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useSyncExternalStore } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
@@ -87,8 +87,11 @@ import {
   sendTestPushNotification,
 } from "@/lib/pushNotifications";
 import {
+  applyPwaUpdate,
   canPromptInstall,
+  getPwaUpdateSnapshot,
   subscribePwaInstallChange,
+  subscribePwaUpdate,
   triggerInstallPrompt,
 } from "@/components/common/PwaManager";
 import { useTheme } from "@/hooks/useTheme";
@@ -587,6 +590,10 @@ const SettingsPage = () => {
   const [prefListBusyId, setPrefListBusyId] = useState("");
   const [pwaInstalled, setPwaInstalled] = useState(() => isStandaloneApp());
   const [pwaInstallReady, setPwaInstallReady] = useState(() => canPromptInstall());
+  const pwaUpdateAvailable = useSyncExternalStore(
+    subscribePwaUpdate,
+    getPwaUpdateSnapshot,
+  );
 
   useEffect(() => {
     const unsubscribe = subscribePwaInstallChange(() => {
@@ -970,7 +977,9 @@ const SettingsPage = () => {
             {TABS.map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
-              const isIncomplete = tab.id === "profile" && !profileComp.isComplete;
+              const isIncomplete =
+                (tab.id === "profile" && !profileComp.isComplete) ||
+                (tab.id === "install" && pwaInstalled && pwaUpdateAvailable);
               return (
                 <button
                   key={tab.id}
@@ -1016,7 +1025,9 @@ const SettingsPage = () => {
             {TABS.map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
-              const isIncomplete = tab.id === "profile" && !profileComp.isComplete;
+              const isIncomplete =
+                (tab.id === "profile" && !profileComp.isComplete) ||
+                (tab.id === "install" && pwaInstalled && pwaUpdateAvailable);
               return (
                 <button
                   key={tab.id}
@@ -3438,7 +3449,12 @@ const SettingsPage = () => {
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <h3 className="text-base font-bold text-[var(--foreground)]">Nova</h3>
-                      {pwaInstalled ? (
+                      {pwaInstalled && pwaUpdateAvailable ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-400 border border-rose-500/30">
+                          <span className="size-1.5 rounded-full bg-rose-500 animate-pulse" />
+                          Update Ready
+                        </span>
+                      ) : pwaInstalled ? (
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
                           Installed
                         </span>
@@ -3449,14 +3465,25 @@ const SettingsPage = () => {
                       ) : null}
                     </div>
                     <p className="text-xs text-[var(--muted-foreground)] mt-0.5">
-                      {pwaInstalled
+                      {pwaInstalled && pwaUpdateAvailable
+                        ? "A newer version of Nova is ready. Tap Update Now to refresh the app."
+                        : pwaInstalled
                         ? "You are currently using the installed Nova app on this device."
                         : "Runs in its own window with instant launch, offline shell, and push alerts."}
                     </p>
                   </div>
                 </div>
 
-                {pwaInstalled ? (
+                {pwaInstalled && pwaUpdateAvailable ? (
+                  <button
+                    type="button"
+                    onClick={applyPwaUpdate}
+                    className="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs sm:text-sm font-bold shadow-lg shadow-rose-500/25 active:scale-95 transition-all cursor-pointer"
+                  >
+                    <RefreshCw className="size-4" />
+                    Update Now
+                  </button>
+                ) : pwaInstalled ? (
                   <span className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-xs font-bold">
                     <CheckCircle2 className="size-4" />
                     Already Installed

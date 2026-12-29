@@ -2,7 +2,7 @@ import * as React from "react";
 import * as SheetPrimitive from "@radix-ui/react-dialog";
 import { XIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { BackButtonCloseOnMount } from "@/hooks/useBackButtonClose";
+import { BackButtonCloseOnMount, dismissActiveInput } from "@/hooks/useBackButtonClose";
 
 function Sheet({ ...props }) {
   return <SheetPrimitive.Root data-slot="sheet" {...props} />;
@@ -17,10 +17,14 @@ function SheetPortal({ ...props }) {
   return <SheetPrimitive.Portal data-slot="sheet-portal" {...props} />;
 }
 
-function SheetOverlay({ className, ...props }) {
+function SheetOverlay({ className, onPointerDown, ...props }) {
   return (
     <SheetPrimitive.Overlay
       data-slot="sheet-overlay"
+      onPointerDown={(e) => {
+        dismissActiveInput();
+        onPointerDown?.(e);
+      }}
       className={cn(
         "fixed inset-0 z-50",
         "bg-[var(--overlay)] backdrop-blur-[6px]",
@@ -33,12 +37,46 @@ function SheetOverlay({ className, ...props }) {
   );
 }
 
-function SheetContent({ className, children, side = "right", ...props }) {
+function SheetContent({
+  className,
+  children,
+  side = "right",
+  ref,
+  onPointerDownOutside,
+  onEscapeKeyDown,
+  ...props
+}) {
+  const innerRef = React.useRef(null);
+  const setRefs = React.useCallback(
+    (node) => {
+      innerRef.current = node;
+      if (typeof ref === "function") ref(node);
+      else if (ref) ref.current = node;
+    },
+    [ref],
+  );
+
+  React.useLayoutEffect(() => {
+    const node = innerRef.current;
+    return () => {
+      dismissActiveInput(node);
+    };
+  }, []);
+
   return (
     <SheetPortal>
       <SheetOverlay />
       <SheetPrimitive.Content
+        ref={setRefs}
         data-slot="sheet-content"
+        onPointerDownOutside={(e) => {
+          dismissActiveInput(innerRef.current);
+          onPointerDownOutside?.(e);
+        }}
+        onEscapeKeyDown={(e) => {
+          dismissActiveInput(innerRef.current);
+          onEscapeKeyDown?.(e);
+        }}
         className={cn(
           "fixed z-50 flex flex-col gap-4",
           "bg-[var(--surface)] text-[var(--foreground)]",

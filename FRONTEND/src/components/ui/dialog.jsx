@@ -2,7 +2,7 @@ import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { XIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { BackButtonCloseOnMount } from "@/hooks/useBackButtonClose";
+import { BackButtonCloseOnMount, dismissActiveInput } from "@/hooks/useBackButtonClose";
 
 function Dialog({ ...props }) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />;
@@ -17,10 +17,14 @@ function DialogClose({ ...props }) {
   return <DialogPrimitive.Close data-slot="dialog-close" {...props} />;
 }
 
-function DialogOverlay({ className, ...props }) {
+function DialogOverlay({ className, onPointerDown, ...props }) {
   return (
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
+      onPointerDown={(e) => {
+        dismissActiveInput();
+        onPointerDown?.(e);
+      }}
       className={cn(
         "fixed inset-0 z-50",
         "bg-[var(--overlay)] backdrop-blur-[8px]",
@@ -38,13 +42,43 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  ref,
+  onPointerDownOutside,
+  onEscapeKeyDown,
   ...props
 }) {
+  const innerRef = React.useRef(null);
+  const setRefs = React.useCallback(
+    (node) => {
+      innerRef.current = node;
+      if (typeof ref === "function") ref(node);
+      else if (ref) ref.current = node;
+    },
+    [ref],
+  );
+
+  // Blur focused inputs synchronously BEFORE unmount so mobile keyboards always close
+  React.useLayoutEffect(() => {
+    const node = innerRef.current;
+    return () => {
+      dismissActiveInput(node);
+    };
+  }, []);
+
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay />
       <DialogPrimitive.Content
+        ref={setRefs}
         data-slot="dialog-content"
+        onPointerDownOutside={(e) => {
+          dismissActiveInput(innerRef.current);
+          onPointerDownOutside?.(e);
+        }}
+        onEscapeKeyDown={(e) => {
+          dismissActiveInput(innerRef.current);
+          onEscapeKeyDown?.(e);
+        }}
         className={cn(
           "fixed inset-x-0 bottom-0 z-50 grid grid-cols-1 min-w-0 w-full max-w-lg h-fit max-h-[calc(100dvh-1rem)] overflow-y-auto overflow-x-hidden",
           "gap-4 rounded-t-3xl rounded-b-none border-b-0 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]",

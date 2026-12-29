@@ -37,6 +37,10 @@ import {
   getActivityBadgesSnapshot,
   subscribeActivityBadges,
 } from "@/lib/activityBadges";
+import {
+  getPwaUpdateSnapshot,
+  subscribePwaUpdate,
+} from "@/components/common/PwaManager";
 
 const ROUTE_PREFETCHERS = {
   explore: () => import("@/components/search/SearchPage"),
@@ -68,6 +72,10 @@ const LeftSidebar = () => {
   const activityBadges = useSyncExternalStore(
     subscribeActivityBadges,
     getActivityBadgesSnapshot,
+  );
+  const pwaUpdateAvailable = useSyncExternalStore(
+    subscribePwaUpdate,
+    getPwaUpdateSnapshot,
   );
   const { likeNotification, unreadCount } = useSelector(
     (store) => store.realTimeNotification,
@@ -610,7 +618,8 @@ const LeftSidebar = () => {
             /* REGULAR ITEMS */
             const Icon = item.icon;
             const isActive = checkActive(item);
-            const isSettingsIncomplete = item.kind === "settings" && !profileComp.isComplete;
+            const isSettingsIncomplete =
+              item.kind === "settings" && (!profileComp.isComplete || pwaUpdateAvailable);
 
             return (
               <button

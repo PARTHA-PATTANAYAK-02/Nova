@@ -26,6 +26,10 @@ import {
   getActivityBadgesSnapshot,
   subscribeActivityBadges,
 } from "@/lib/activityBadges";
+import {
+  getPwaUpdateSnapshot,
+  subscribePwaUpdate,
+} from "@/components/common/PwaManager";
 
 const MobileBottomNav = () => {
   const navigate = useNavigate();
@@ -35,6 +39,10 @@ const MobileBottomNav = () => {
   const activityBadges = useSyncExternalStore(
     subscribeActivityBadges,
     getActivityBadgesSnapshot,
+  );
+  const pwaUpdateAvailable = useSyncExternalStore(
+    subscribePwaUpdate,
+    getPwaUpdateSnapshot,
   );
   const { likeNotification, unreadCount } = useSelector(
     (store) => store.realTimeNotification,
@@ -403,7 +411,7 @@ const MobileBottomNav = () => {
             >
               <span className="relative flex items-center justify-center">
                 <LayoutGrid className="size-5" strokeWidth={2} />
-                {(unreadCount > 0 || activityBadges.readyCapsules > 0 || activityBadges.pendingAsks > 0) && (
+                {(unreadCount > 0 || activityBadges.readyCapsules > 0 || activityBadges.pendingAsks > 0 || pwaUpdateAvailable) && (
                   <span
                     aria-label="Unread alerts"
                     className="absolute -top-1 -right-1 size-2.5 rounded-full bg-rose-500 ring-2 ring-[var(--surface)] animate-pulse"
@@ -582,8 +590,15 @@ const MobileBottomNav = () => {
                 <SettingsIcon size={16} />
               </span>
               <span className="flex-1 text-left font-medium">Settings</span>
-              {!profileComp.isComplete && (
-                <span className="size-2 rounded-full bg-rose-500 animate-pulse ml-auto" />
+              {pwaUpdateAvailable ? (
+                <span className="ml-auto inline-flex items-center gap-1.5 text-[10px] font-bold text-rose-400">
+                  <span className="size-2 rounded-full bg-rose-500 animate-pulse" />
+                  Update
+                </span>
+              ) : (
+                !profileComp.isComplete && (
+                  <span className="size-2 rounded-full bg-rose-500 animate-pulse ml-auto" />
+                )
               )}
             </button>
 

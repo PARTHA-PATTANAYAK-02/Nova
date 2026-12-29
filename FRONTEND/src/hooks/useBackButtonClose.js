@@ -8,6 +8,53 @@ let nextModalId = 1;
 let pendingSelfBacks = 0;
 let listenerAttached = false;
 
+let lastInputBlurAt = 0;
+
+/**
+ * Synchronously blurs any focused input/textarea/select/contentEditable so
+ * mobile browsers (especially iOS Safari & Android Chrome) always dismiss the
+ * virtual keyboard before a modal/drawer/route unmounts the element.
+ */
+export const dismissActiveInput = (containerEl) => {
+  if (typeof document === "undefined") return false;
+  let blurred = false;
+  const active = document.activeElement;
+  if (active && typeof active.blur === "function") {
+    const tag = active.tagName?.toLowerCase();
+    const isEditable =
+      tag === "input" ||
+      tag === "textarea" ||
+      tag === "select" ||
+      active.isContentEditable;
+    if (isEditable && (!containerEl || containerEl.contains(active))) {
+      active.blur();
+      lastInputBlurAt = Date.now();
+      blurred = true;
+      // If a browser/WebView ignored synchronous blur, emit focusout safely
+      if (document.activeElement === active) {
+        try {
+          active.dispatchEvent(new FocusEvent("blur", { bubbles: false }));
+          active.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+        } catch {
+          // Ignore environments without FocusEvent constructor
+        }
+      }
+    }
+  }
+  // Explicitly hide Android Chromium virtual keyboard when supported
+  try {
+    if (typeof navigator !== "undefined" && navigator.virtualKeyboard?.hide) {
+      navigator.virtualKeyboard.hide();
+    }
+  } catch {
+    // Ignore unsupported environments
+  }
+  return blurred;
+};
+
+export const wasInputRecentlyBlurred = (windowMs = 150) =>
+  Date.now() - lastInputBlurAt < windowMs;
+
 const handlePopState = () => {
   if (pendingSelfBacks > 0) {
     pendingSelfBacks -= 1;
@@ -19,6 +66,8 @@ const handlePopState = () => {
   const topEntry = modalStack.pop();
   if (!topEntry) return;
   topEntry.closedByPop = true;
+
+  dismissActiveInput();
 
   try {
     topEntry.onCloseRef.current?.();
@@ -66,6 +115,7 @@ export const useBackButtonClose = (open, onClose) => {
     window.history.pushState(nextState, "");
 
     return () => {
+      dismissActiveInput();
       if (entry.closedByPop) return;
 
       const idx = modalStack.indexOf(entry);
