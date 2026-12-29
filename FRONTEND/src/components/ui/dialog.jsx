@@ -46,7 +46,7 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "fixed inset-x-0 bottom-0 z-50 grid w-full max-w-lg h-fit max-h-[calc(100dvh-1rem)] overflow-y-auto overflow-x-hidden",
+          "fixed inset-x-0 bottom-0 z-50 grid grid-cols-1 min-w-0 w-full max-w-lg h-fit max-h-[calc(100dvh-1rem)] overflow-y-auto overflow-x-hidden",
           "gap-4 rounded-t-3xl rounded-b-none border-b-0 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]",
           "sm:inset-0 sm:m-auto sm:w-[calc(100%-1.5rem)] sm:max-h-[calc(100dvh-2rem)] sm:rounded-3xl sm:border-b sm:p-6",
           "bg-[var(--surface)] border border-[var(--border)]",

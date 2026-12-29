@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect } from "react";
+import React, { useMemo, useState, useEffect, useRef } from "react";
 import {
   Dialog,
   DialogContent,
@@ -30,13 +30,20 @@ import {
 import NovaQRCodeModal from "@/components/common/NovaQRCodeModal";
 import StoryCardModal from "@/components/feed/StoryCardModal";
 import { apiUrl } from "@/lib/api";
-import { getDisplayName } from "@/lib/utils";
+import { getDisplayName, getErrorMessage } from "@/lib/utils";
 import { playMessageSound } from "@/lib/sound";
 
 const STORY_QUICK_EMOJIS = ["🔥", "❤️", "😍", "😂", "✨", "💯", "👏"];
 
 const ShareDialog = ({ open, onOpenChange, post }) => {
   const [search, setSearch] = useState("");
+  const [searchResults, setSearchResults] = useState([]);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchLoadingMore, setSearchLoadingMore] = useState(false);
+  const [searchError, setSearchError] = useState("");
+  const [searchPage, setSearchPage] = useState(1);
+  const [searchHasMore, setSearchHasMore] = useState(false);
+  const searchRequestIdRef = useRef(0);
   const [sendingId, setSendingId] = useState(null);
   const [sentMap, setSentMap] = useState({});
   const [copied, setCopied] = useState(false);
@@ -99,15 +106,102 @@ const ShareDialog = ({ open, onOpenChange, post }) => {
     return list.filter((u) => u?._id && u._id !== user?._id);
   }, [suggestedUsers, user]);
 
+  useEffect(() => {
+    const requestId = ++searchRequestIdRef.current;
+    const query = search.trim();
+    setSearchResults([]);
+    setSearchPage(1);
+    setSearchHasMore(false);
+    setSearchError("");
+    setSearchLoadingMore(false);
+
+    if (!open || query.length < 2) {
+      setSearchLoading(false);
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    setSearchLoading(true);
+    const timer = window.setTimeout(() => {
+      axios
+        .get(
+          apiUrl(`/api/v1/user/search?q=${encodeURIComponent(query)}&page=1&limit=20`),
+          { withCredentials: true, signal: controller.signal }
+        )
+        .then((res) => {
+          if (requestId !== searchRequestIdRef.current) return;
+          if (!res.data?.success) {
+            throw new Error("Unable to search people.");
+          }
+          setSearchResults(res.data.users || []);
+          setSearchHasMore(Boolean(res.data.hasMore));
+        })
+        .catch((err) => {
+          if (requestId === searchRequestIdRef.current && err.code !== "ERR_CANCELED") {
+            setSearchError(getErrorMessage(err, "Unable to search people."));
+          }
+        })
+        .finally(() => {
+          if (requestId === searchRequestIdRef.current && !controller.signal.aborted) {
+            setSearchLoading(false);
+          }
+        });
+    }, 250);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [open, search]);
+
   const filteredUsers = useMemo(() => {
-    if (!search.trim()) return candidateUsers;
-    const q = search.toLowerCase();
-    return candidateUsers.filter((u) => {
+    const q = search.trim().toLowerCase();
+    const source = q.length >= 2 ? [...searchResults, ...candidateUsers] : candidateUsers;
+    const seen = new Set();
+    return source.filter((u) => {
+      if (!u?._id || u._id === user?._id || seen.has(String(u._id))) return false;
+      seen.add(String(u._id));
+      if (!q) return true;
       const name = (u.fullName || "").toLowerCase();
       const uname = (u.username || "").toLowerCase();
       return name.includes(q) || uname.includes(q);
     });
-  }, [candidateUsers, search]);
+  }, [candidateUsers, search, searchResults, user?._id]);
+
+  const handleLoadMoreSearchResults = async () => {
+    const query = search.trim();
+    if (!open || query.length < 2 || !searchHasMore || searchLoadingMore) return;
+
+    const requestId = searchRequestIdRef.current;
+    const nextPage = searchPage + 1;
+    setSearchLoadingMore(true);
+    setSearchError("");
+    try {
+      const res = await axios.get(
+        apiUrl(`/api/v1/user/search?q=${encodeURIComponent(query)}&page=${nextPage}&limit=20`),
+        { withCredentials: true }
+      );
+      if (requestId !== searchRequestIdRef.current || search.trim() !== query) return;
+      if (!res.data?.success) throw new Error("Unable to load more people.");
+      setSearchResults((previous) => {
+        const seen = new Set(previous.map((candidate) => String(candidate._id)));
+        return [
+          ...previous,
+          ...(res.data.users || []).filter(
+            (candidate) => candidate?._id && !seen.has(String(candidate._id))
+          ),
+        ];
+      });
+      setSearchPage(nextPage);
+      setSearchHasMore(Boolean(res.data.hasMore));
+    } catch (err) {
+      if (requestId === searchRequestIdRef.current && search.trim() === query) {
+        setSearchError(getErrorMessage(err, "Unable to load more people."));
+      }
+    } finally {
+      if (requestId === searchRequestIdRef.current) setSearchLoadingMore(false);
+    }
+  };
 
   const collaborators = useMemo(() => {
     return (post?.collaborators || []).filter(
@@ -239,25 +333,25 @@ const ShareDialog = ({ open, onOpenChange, post }) => {
               <button
                 type="button"
                 onClick={() => setIsCustomizingStory(true)}
-                className="w-full flex items-center justify-between p-3 rounded-2xl bg-gradient-to-r from-pink-500/15 via-purple-500/10 to-indigo-500/15 border border-pink-500/30 hover:border-pink-500/50 text-[var(--foreground)] active:scale-[0.99] transition-all cursor-pointer group shadow-sm"
+                className="w-full min-w-0 flex items-center justify-between gap-2 p-3 rounded-2xl bg-gradient-to-r from-pink-500/15 via-purple-500/10 to-indigo-500/15 border border-pink-500/30 hover:border-pink-500/50 text-[var(--foreground)] active:scale-[0.99] transition-all cursor-pointer group shadow-sm"
               >
-                <div className="flex items-center gap-3">
+                <div className="flex min-w-0 flex-1 items-center gap-3">
                   <div className="size-10 rounded-full p-[2px] bg-gradient-to-tr from-amber-500 via-pink-500 to-purple-600 shrink-0">
                     <div className="size-full rounded-full bg-[var(--surface)] flex items-center justify-center">
                       <Sparkles className="size-4 text-pink-500 group-hover:scale-110 transition-transform" />
                     </div>
                   </div>
-                  <div className="text-left">
-                    <p className="text-xs sm:text-[13px] font-semibold text-[var(--foreground)]">
+                  <div className="min-w-0 text-left">
+                    <p className="truncate text-xs sm:text-[13px] font-semibold text-[var(--foreground)]">
                       Add post to your story
                     </p>
-                    <p className="text-[11px] text-[var(--muted-foreground)]">
+                    <p className="truncate text-[11px] text-[var(--muted-foreground)]">
                       Customize caption, audience & highlights
                     </p>
                   </div>
                 </div>
 
-                <div className="px-3.5 py-1.5 rounded-full bg-grad-btn text-white text-xs font-semibold shadow-sm flex items-center gap-1.5 shrink-0">
+                <div className="px-3 py-1.5 rounded-full bg-grad-btn text-white text-xs font-semibold shadow-sm flex items-center gap-1.5 shrink-0">
                   <span>Share</span>
                 </div>
               </button>
@@ -268,9 +362,9 @@ const ShareDialog = ({ open, onOpenChange, post }) => {
                   onOpenChange(false);
                   setStoryCardOpen(true);
                 }}
-                className="mt-2 w-full flex items-center justify-between px-3 py-2.5 rounded-2xl bg-[var(--surface-2)]/70 border border-[var(--border)]/70 hover:border-[var(--primary)]/50 text-[var(--foreground)] active:scale-[0.99] transition-all cursor-pointer group"
+                className="mt-2 w-full min-w-0 flex items-center justify-between gap-2 px-3 py-2.5 rounded-2xl bg-[var(--surface-2)]/70 border border-[var(--border)]/70 hover:border-[var(--primary)]/50 text-[var(--foreground)] active:scale-[0.99] transition-all cursor-pointer group"
               >
-                <div className="flex items-center gap-3 min-w-0">
+                <div className="flex min-w-0 flex-1 items-center gap-3">
                   <div className="size-9 rounded-xl bg-[var(--primary)]/15 border border-[var(--primary)]/25 flex items-center justify-center shrink-0">
                     <ImageIcon className="size-4 text-[var(--primary)] group-hover:scale-110 transition-transform" />
                   </div>
@@ -298,13 +392,16 @@ const ShareDialog = ({ open, onOpenChange, post }) => {
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search people to send…"
-                  className="flex-1 bg-transparent text-[13.5px] outline-none placeholder:text-[var(--muted-foreground)] text-[var(--foreground)]"
+                  className="min-w-0 flex-1 bg-transparent text-[13.5px] outline-none placeholder:text-[var(--muted-foreground)] text-[var(--foreground)]"
                 />
+                {searchLoading && (
+                  <Loader2 className="size-4 shrink-0 animate-spin text-[var(--primary)]" />
+                )}
               </div>
             </div>
 
             {/* Friends list */}
-            <div className="max-h-[240px] overflow-y-auto px-3 py-1 space-y-1 scroll-hide">
+            <div className="min-w-0 max-h-[240px] overflow-y-auto px-3 py-1 space-y-1 scroll-hide">
               {filteredUsers.length > 0 ? (
                 filteredUsers.map((candidate) => {
                   const name = getDisplayName(candidate);
@@ -316,9 +413,9 @@ const ShareDialog = ({ open, onOpenChange, post }) => {
                   return (
                     <div
                       key={candidate._id}
-                      className="flex items-center justify-between p-2 rounded-2xl hover:bg-[var(--surface-2)]/70 transition-colors"
+                      className="flex min-w-0 items-center justify-between gap-2 p-2 rounded-2xl hover:bg-[var(--surface-2)]/70 transition-colors"
                     >
-                      <div className="flex items-center gap-3 min-w-0">
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
                         <Avatar className="size-10 border border-[var(--border)]">
                           <AvatarImage src={candidate.profilePicture} />
                           <AvatarFallback>{initial}</AvatarFallback>
@@ -340,7 +437,7 @@ const ShareDialog = ({ open, onOpenChange, post }) => {
                         onClick={() => handleSendToFriend(candidate)}
                         disabled={isSent || isSending}
                         className={`
-                          px-3.5 py-1.5 rounded-full text-[12.5px] font-medium
+                          shrink-0 px-3 py-1.5 rounded-full text-[12.5px] font-medium
                           transition-all duration-200 outline-none flex items-center gap-1.5
                           ${
                             isSent
@@ -366,10 +463,33 @@ const ShareDialog = ({ open, onOpenChange, post }) => {
                     </div>
                   );
                 })
+              ) : searchLoading ? (
+                <div className="py-6 text-center text-xs text-[var(--muted-foreground)]">
+                  Searching people…
+                </div>
               ) : (
                 <div className="py-6 text-center text-xs text-[var(--muted-foreground)]">
-                  {search ? "No users found" : "No friends available to send to"}
+                  {search.trim().length >= 2
+                    ? searchError || "No users found"
+                    : search
+                      ? "Type at least 2 characters to search"
+                      : "No friends available to send to"}
                 </div>
+              )}
+              {searchError && filteredUsers.length > 0 && (
+                <p className="px-2 py-1 text-center text-[11px] text-rose-400">
+                  {searchError}
+                </p>
+              )}
+              {searchHasMore && search.trim().length >= 2 && (
+                <button
+                  type="button"
+                  onClick={handleLoadMoreSearchResults}
+                  disabled={searchLoadingMore}
+                  className="w-full rounded-xl px-3 py-2 text-xs font-semibold text-[var(--primary)] hover:bg-[var(--surface-2)] disabled:opacity-60"
+                >
+                  {searchLoadingMore ? "Loading…" : "Load more people"}
+                </button>
               )}
             </div>
 
