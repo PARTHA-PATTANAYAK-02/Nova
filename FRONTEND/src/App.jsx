@@ -26,8 +26,12 @@ import { toast } from "sonner";
 
 // Code-split route components for optimized bundle size & fast initial paint
 import ProfileSkeleton from "@/components/profile/ProfileSkeleton";
-const ChatPage = lazy(() => import("@/components/chat/ChatPage"));
-const Profile = lazy(() => import("@/components/profile/Profile"));
+const loadChatPage = () => import("@/components/chat/ChatPage");
+const loadProfile = () => import("@/components/profile/Profile");
+const loadPulsePage = () => import("@/components/pulse/PulsePage");
+const loadNotificationsPage = () => import("@/components/notifications/NotificationsPage");
+const ChatPage = lazy(loadChatPage);
+const Profile = lazy(loadProfile);
 const EditProfile = lazy(() => import("@/components/profile/EditProfile"));
 const AccountSecurity = lazy(() => import("@/components/profile/AccountSecurity"));
 const SearchPage = lazy(() => import("@/components/search/SearchPage"));
@@ -40,10 +44,10 @@ const WelcomeScreen = lazy(() => import("@/components/onboarding/WelcomeScreen")
 const PostDetailPage = lazy(() => import("@/components/feed/PostDetailPage"));
 const HashtagExplorePage = lazy(() => import("@/components/feed/HashtagExplorePage"));
 const ReelsPage = lazy(() => import("@/components/feed/ReelsPage"));
-const PulsePage = lazy(() => import("@/components/pulse/PulsePage"));
+const PulsePage = lazy(loadPulsePage);
 const CapsulesPage = lazy(() => import("@/components/capsules/CapsulesPage"));
 const AskPage = lazy(() => import("@/components/ask/AskPage"));
-const NotificationsPage = lazy(() => import("@/components/notifications/NotificationsPage"));
+const NotificationsPage = lazy(loadNotificationsPage);
 const SettingsPage = lazy(() => import("@/components/settings/SettingsPage"));
 
 const RouteSuspense = ({ children, fallback }) => (
@@ -306,6 +310,39 @@ function App() {
   const currentUserRef = useRef(user);
   const currentUserId = user?._id;
   const hasUser = Boolean(user);
+
+  // Prefetch the most-used route chunks after the app becomes idle.
+  // This removes route-loading delay without blocking the initial feed render.
+  useEffect(() => {
+    if (!currentUserId) return undefined;
+    if (typeof navigator !== "undefined" && navigator.connection?.saveData) {
+      return undefined;
+    }
+
+    const loaders = [loadChatPage, loadProfile, loadPulsePage, loadNotificationsPage];
+    let cancelled = false;
+    let idleId = null;
+    let timeoutId = null;
+
+    const prefetch = () => {
+      if (cancelled) return;
+      loaders.forEach((load) => load().catch(() => {}));
+    };
+
+    if ("requestIdleCallback" in window) {
+      idleId = window.requestIdleCallback(prefetch, { timeout: 2500 });
+    } else {
+      timeoutId = window.setTimeout(prefetch, 1200);
+    }
+
+    return () => {
+      cancelled = true;
+      if (idleId !== null && "cancelIdleCallback" in window) {
+        window.cancelIdleCallback(idleId);
+      }
+      if (timeoutId !== null) window.clearTimeout(timeoutId);
+    };
+  }, [currentUserId]);
 
   // Silent background session synchronization
   useEffect(() => {

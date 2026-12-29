@@ -32,7 +32,7 @@ const useGetAllPost = () => {
       }
       try {
         const res = await axios.get(
-          apiUrl(`/api/v1/post/all?scope=following&page=${nextPage}&limit=10`),
+          apiUrl(`/api/v1/post/all?scope=following&page=${nextPage}&limit=8`),
           { withCredentials: true },
         );
         if (res.data.success) {

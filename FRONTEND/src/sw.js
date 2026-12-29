@@ -18,7 +18,7 @@ precacheAndRoute(self.__WB_MANIFEST);
 const precachedShellFallback = createHandlerBoundToURL("/index.html");
 const navigationNetworkFirst = new NetworkFirst({
   cacheName: "nova-app-shell",
-  networkTimeoutSeconds: 3,
+  networkTimeoutSeconds: 1.5,
   fetchOptions: { cache: "no-store" },
   plugins: [
     new ExpirationPlugin({
@@ -74,8 +74,8 @@ registerRoute(
     cacheName: "nova-media-images",
     plugins: [
       new ExpirationPlugin({
-        maxEntries: 60,
-        maxAgeSeconds: 60 * 60 * 24 * 7,
+        maxEntries: 200,
+        maxAgeSeconds: 60 * 60 * 24 * 30,
         purgeOnQuotaError: true,
       }),
     ],

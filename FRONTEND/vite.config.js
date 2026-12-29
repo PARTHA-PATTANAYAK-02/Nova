@@ -93,6 +93,7 @@ export default defineConfig({
     host: true, // expose to local network
   },
   build: {
+    target: "es2022",
     chunkSizeWarningLimit: 650,
     rollupOptions: {
       output: {

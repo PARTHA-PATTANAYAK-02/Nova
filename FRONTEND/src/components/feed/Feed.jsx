@@ -76,33 +76,10 @@ const DiscoverSkeleton = () => (
   </div>
 );
 
-/* Memoized greeting header to avoid re-rendering entire Feed on every character typed */
+/* Memoized greeting header for an instant first paint */
 const FeedGreeting = React.memo(({ user }) => {
   const firstName = getDisplayName(user, "there").split(" ")[0];
   const greetingPrefix = `${getGreeting()}, `;
-  const greetingTarget = `${greetingPrefix}${firstName}`;
-  const [typedCount, setTypedCount] = useState(0);
-
-  useEffect(() => {
-    setTypedCount(0);
-    let current = 0;
-    const interval = setInterval(() => {
-      current++;
-      setTypedCount(current);
-      if (current >= greetingTarget.length) {
-        clearInterval(interval);
-      }
-    }, 38);
-
-    return () => clearInterval(interval);
-  }, [greetingTarget]);
-
-  const prefixVisible = greetingTarget.slice(0, Math.min(typedCount, greetingPrefix.length));
-  const nameVisible =
-    typedCount > greetingPrefix.length
-      ? greetingTarget.slice(greetingPrefix.length, typedCount)
-      : "";
-  const isTyping = typedCount < greetingTarget.length;
 
   return (
     <header className="mb-3.5 mt-2 px-1 select-none">
@@ -110,14 +87,8 @@ const FeedGreeting = React.memo(({ user }) => {
         {getDateLine()}
       </p>
       <h1 className="mt-0.5 font-display text-[19px] sm:text-[22px] font-bold tracking-tight text-[var(--foreground)] leading-snug flex items-center flex-wrap">
-        <span>{prefixVisible}</span>
-        {nameVisible && <span className="text-grad ml-1">{nameVisible}</span>}
-        {isTyping && (
-          <span
-            className="inline-block w-[2px] h-4 sm:h-5 bg-[var(--primary)] ml-0.5 rounded-full animate-pulse"
-            aria-hidden="true"
-          />
-        )}
+        <span>{greetingPrefix}</span>
+        <span className="text-grad ml-1">{firstName}</span>
       </h1>
     </header>
   );

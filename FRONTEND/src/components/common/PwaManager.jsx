@@ -77,8 +77,9 @@ const PwaManager = () => {
     onRegisteredSW(_swUrl, registration) {
       if (!registration) return;
       setSwRegistration(registration);
-      // Immediately check for a newer deployment when the app opens
-      if (typeof navigator === "undefined" || navigator.onLine) {
+      // Only the installed PWA needs proactive update checks; browser tabs
+      // naturally pick up a deployment on their next normal refresh.
+      if (isStandaloneApp() && (typeof navigator === "undefined" || navigator.onLine)) {
         registration.update().catch(() => {});
       }
     },
@@ -89,7 +90,7 @@ const PwaManager = () => {
 
   // Periodically and on app resume, check for new Service Worker builds (with proper cleanup)
   useEffect(() => {
-    if (!swRegistration) return undefined;
+    if (!swRegistration || !isStandaloneApp()) return undefined;
 
     const checkUpdate = () => {
       if (typeof navigator !== "undefined" && !navigator.onLine) return;
@@ -100,7 +101,7 @@ const PwaManager = () => {
       if (document.visibilityState === "visible") checkUpdate();
     };
 
-    const intervalId = window.setInterval(checkUpdate, 15 * 60 * 1000);
+    const intervalId = window.setInterval(checkUpdate, 60 * 60 * 1000);
     document.addEventListener("visibilitychange", handleVisibility);
     window.addEventListener("focus", checkUpdate);
     window.addEventListener("pageshow", checkUpdate);
@@ -115,10 +116,14 @@ const PwaManager = () => {
     };
   }, [swRegistration]);
 
-  // When a newer Service Worker takes control of an already-loaded PWA window,
-  // auto-reload safely (or show a Refresh pill if the user is actively typing).
+  // Reload only an installed PWA when a newer Service Worker takes control.
+  // Regular browser tabs pick up the current deployment on a normal refresh.
   useEffect(() => {
-    if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
+    if (
+      !isStandaloneApp() ||
+      typeof navigator === "undefined" ||
+      !("serviceWorker" in navigator)
+    ) {
       return undefined;
     }
 
