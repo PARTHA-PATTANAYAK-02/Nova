@@ -1,5 +1,7 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { createPortal } from "react-dom";
+// eslint-disable-next-line no-unused-vars -- used in JSX as <motion.*>
+import { AnimatePresence, motion } from "framer-motion";
 import {
   FolderPlus,
   Check,
@@ -21,7 +23,7 @@ import {
   updateCollectionInList,
   updateBookmarks,
 } from "@/redux/authSlice";
-import { useBackButtonClose } from "@/hooks/useBackButtonClose";
+import { useBackButtonClose, useBodyScrollLock } from "@/hooks/useBackButtonClose";
 
 const SaveToCollectionModal = ({ isOpen, onClose, post, onSaved, onUnsaved }) => {
   const dispatch = useDispatch();
@@ -32,6 +34,7 @@ const SaveToCollectionModal = ({ isOpen, onClose, post, onSaved, onUnsaved }) =>
   const [newCollectionName, setNewCollectionName] = useState("");
 
   useBackButtonClose(Boolean(isOpen), onClose);
+  useBodyScrollLock(Boolean(isOpen));
   const [creating, setCreating] = useState(false);
   const [togglingId, setTogglingId] = useState(null);
   const [unsaving, setUnsaving] = useState(false);
@@ -71,10 +74,8 @@ const SaveToCollectionModal = ({ isOpen, onClose, post, onSaved, onUnsaved }) =>
     return () => window.removeEventListener("nova:collections-updated", handleSync);
   }, [isOpen, fetchCollections, reduxCollections]);
 
-  if (!isOpen || !post) return null;
-
   const isPostBookmarked =
-    user?.bookmarks?.some((item) => (item?._id || item) === post._id) || false;
+    post && (user?.bookmarks?.some((item) => (item?._id || item) === post._id) || false);
 
   const handleToggle = async (collection) => {
     if (togglingId) return;
@@ -168,14 +169,35 @@ const SaveToCollectionModal = ({ isOpen, onClose, post, onSaved, onUnsaved }) =>
   };
 
   const modal = (
-    <div
-      className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200 select-none"
-      onClick={onClose}
-    >
-      <div
-        className="relative my-auto w-full max-w-sm max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-3xl bg-[var(--surface)] border border-[var(--border)] p-4 sm:p-5 shadow-2xl flex flex-col space-y-4 animate-in zoom-in-95 duration-200"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <AnimatePresence>
+      {isOpen && post && (
+        <motion.div
+          key="save-col-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18, ease: "easeOut" }}
+          className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-4 overflow-y-auto overscroll-contain select-none"
+          onClick={onClose}
+        >
+          <motion.div
+            key="save-col-card"
+            initial={{ opacity: 0, scale: 0.92, y: 16 }}
+            animate={{
+              opacity: 1,
+              scale: 1,
+              y: 0,
+              transition: { type: "spring", stiffness: 400, damping: 30, mass: 0.8 },
+            }}
+            exit={{
+              opacity: 0,
+              scale: 0.94,
+              y: 12,
+              transition: { duration: 0.16, ease: [0.4, 0, 1, 1] },
+            }}
+            className="relative my-auto w-full max-w-sm max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-3xl bg-[var(--surface)] border border-[var(--border)] p-4 sm:p-5 shadow-2xl flex flex-col space-y-4 will-change-transform"
+            onClick={(e) => e.stopPropagation()}
+          >
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-[var(--border)]">
           <div className="flex items-center gap-2">
@@ -361,8 +383,10 @@ const SaveToCollectionModal = ({ isOpen, onClose, post, onSaved, onUnsaved }) =>
             Done
           </button>
         </div>
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 
   return typeof document !== "undefined" ? createPortal(modal, document.body) : modal;

@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { CalendarClock, Loader2, Send, Trash2, X } from "lucide-react";
 import { apiUrl } from "@/lib/api";
 import { setPosts } from "@/redux/postSlice";
-import { useBackButtonClose } from "@/hooks/useBackButtonClose";
+import { useBackButtonClose, useBodyScrollLock } from "@/hooks/useBackButtonClose";
 
 function formatScheduledTime(iso) {
   if (!iso) return "";
@@ -36,6 +36,7 @@ const ScheduledPostsModal = ({ isOpen, onClose }) => {
   const [busyId, setBusyId] = useState(null);
 
   useBackButtonClose(Boolean(isOpen), onClose);
+  useBodyScrollLock(Boolean(isOpen));
 
   const loadScheduled = useCallback(async () => {
     setLoading(true);
@@ -113,27 +114,25 @@ const ScheduledPostsModal = ({ isOpen, onClose }) => {
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
           onClick={onClose}
-          className="fixed inset-0 z-[10050] flex items-center justify-center p-3 sm:p-5 bg-black/75 backdrop-blur-md"
+          className="fixed inset-0 z-[10050] flex items-center justify-center p-3 sm:p-5 bg-black/75 backdrop-blur-md overscroll-contain"
           role="dialog"
           aria-modal="true"
           aria-label="Scheduled Posts"
         >
           <motion.div
             key="scheduled-modal"
-            initial={{ opacity: 0, scale: 0.9, y: 20, filter: "blur(4px)" }}
+            initial={{ opacity: 0, scale: 0.93, y: 18 }}
             animate={{
               opacity: 1,
               scale: 1,
               y: 0,
-              filter: "blur(0px)",
-              transition: { type: "spring", stiffness: 360, damping: 28 },
+              transition: { type: "spring", stiffness: 400, damping: 30, mass: 0.8 },
             }}
             exit={{
               opacity: 0,
-              scale: 0.92,
-              y: 16,
-              filter: "blur(4px)",
-              transition: { duration: 0.2 },
+              scale: 0.95,
+              y: 12,
+              transition: { duration: 0.18, ease: [0.4, 0, 1, 1] },
             }}
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-lg max-h-[82dvh] flex flex-col rounded-3xl border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] shadow-2xl overflow-hidden"

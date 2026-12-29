@@ -1,4 +1,6 @@
 import React, { useEffect, useState, useCallback } from "react";
+// eslint-disable-next-line no-unused-vars -- used in JSX as <motion.*>
+import { AnimatePresence, motion } from "framer-motion";
 import {
   Folder,
   Play,
@@ -556,15 +558,35 @@ const SavedCollectionsSection = ({
 
       {/* ════════════ MODALS ════════════ */}
       {/* Create Collection Modal */}
-      {showCreateModal && (
-        <div
-          className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/80 backdrop-blur-md p-4 animate-in fade-in duration-150 select-none"
-          onClick={() => setShowCreateModal(false)}
-        >
-          <div
-            className="w-full max-w-sm rounded-3xl bg-[var(--surface)] border border-[var(--border)] p-5 shadow-2xl space-y-4 animate-in zoom-in-95 duration-150"
-            onClick={(e) => e.stopPropagation()}
+      <AnimatePresence>
+        {showCreateModal && (
+          <motion.div
+            key="create-col-bg"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16, ease: "easeOut" }}
+            className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/80 backdrop-blur-md p-4 select-none"
+            onClick={() => setShowCreateModal(false)}
           >
+            <motion.div
+              key="create-col-card"
+              initial={{ opacity: 0, scale: 0.93, y: 14 }}
+              animate={{
+                opacity: 1,
+                scale: 1,
+                y: 0,
+                transition: { type: "spring", stiffness: 400, damping: 30, mass: 0.8 },
+              }}
+              exit={{
+                opacity: 0,
+                scale: 0.95,
+                y: 10,
+                transition: { duration: 0.15, ease: [0.4, 0, 1, 1] },
+              }}
+              className="w-full max-w-sm rounded-3xl bg-[var(--surface)] border border-[var(--border)] p-5 shadow-2xl space-y-4 will-change-transform"
+              onClick={(e) => e.stopPropagation()}
+            >
             <div className="flex items-center gap-2 pb-2 border-b border-[var(--border)]">
               <AnimatedIcon icon={FolderPlusIcon} size={20} className="text-indigo-400" />
               <h3 className="text-sm font-bold text-[var(--foreground)]">New Collection</h3>
@@ -599,20 +621,41 @@ const SavedCollectionsSection = ({
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Rename Collection Modal */}
-      {renamingCol && (
-        <div
-          className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/80 backdrop-blur-md p-4 animate-in fade-in duration-150 select-none"
-          onClick={() => setRenamingCol(null)}
-        >
-          <div
-            className="w-full max-w-sm rounded-3xl bg-[var(--surface)] border border-[var(--border)] p-5 shadow-2xl space-y-4 animate-in zoom-in-95 duration-150"
-            onClick={(e) => e.stopPropagation()}
+      <AnimatePresence>
+        {renamingCol && (
+          <motion.div
+            key="rename-col-bg"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16, ease: "easeOut" }}
+            className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/80 backdrop-blur-md p-4 select-none"
+            onClick={() => setRenamingCol(null)}
           >
+            <motion.div
+              key="rename-col-card"
+              initial={{ opacity: 0, scale: 0.93, y: 14 }}
+              animate={{
+                opacity: 1,
+                scale: 1,
+                y: 0,
+                transition: { type: "spring", stiffness: 400, damping: 30, mass: 0.8 },
+              }}
+              exit={{
+                opacity: 0,
+                scale: 0.95,
+                y: 10,
+                transition: { duration: 0.15, ease: [0.4, 0, 1, 1] },
+              }}
+              className="w-full max-w-sm rounded-3xl bg-[var(--surface)] border border-[var(--border)] p-5 shadow-2xl space-y-4 will-change-transform"
+              onClick={(e) => e.stopPropagation()}
+            >
             <div className="flex items-center gap-2 pb-2 border-b border-[var(--border)]">
               <AnimatedIcon icon={PencilIcon} size={16} className="text-indigo-400" />
               <h3 className="text-sm font-bold text-[var(--foreground)]">Rename Collection</h3>
@@ -645,9 +688,10 @@ const SavedCollectionsSection = ({
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Organize / Add to Collection Modal from Profile */}
       <SaveToCollectionModal

@@ -59,7 +59,7 @@ import { toast } from "sonner";
 import { setPosts, setSelectedPost } from "@/redux/postSlice";
 import { Link, useNavigate } from "react-router-dom";
 import { updateBookmarks, updateFollowing, updatePinnedPosts } from "@/redux/authSlice";
-import { getDisplayName, getErrorMessage, fmtCount } from "@/lib/utils";
+import { getDisplayName, getErrorMessage, fmtCount, formatCompactTimeAgo } from "@/lib/utils";
 import { apiUrl } from "@/lib/api";
 import { playLikeSound, playCommentSound } from "@/lib/sound";
 import RichText from "@/components/common/RichText";
@@ -822,12 +822,26 @@ const Post = ({ post, priority = false }) => {
               </span>
             )}
           </div>
-          <p className="text-[11.5px] text-[var(--muted-foreground)] truncate mt-0.5">
-            {post.repostOf
-              ? "Quoted a post"
-              : post.location ||
-                (post.mediaType === "video" ? "Video" : "Shared a moment")}
-          </p>
+          <div className="flex items-center gap-1.5 text-[11.5px] text-[var(--muted-foreground)] mt-0.5 min-w-0">
+            <span className="truncate">
+              {post.repostOf
+                ? "Quoted a post"
+                : post.location ||
+                  (post.mediaType === "video" ? "Video" : "Shared a moment")}
+            </span>
+            {post?.createdAt && (
+              <>
+                <span aria-hidden="true" className="opacity-55 shrink-0">·</span>
+                <time
+                  dateTime={post.createdAt}
+                  title={new Date(post.createdAt).toLocaleString()}
+                  className="shrink-0 font-medium tabular-nums text-[var(--muted-foreground)]/90"
+                >
+                  {formatCompactTimeAgo(post.createdAt)}
+                </time>
+              </>
+            )}
+          </div>
         </div>
 
         <Dialog>
@@ -1940,35 +1954,29 @@ const Post = ({ post, priority = false }) => {
         />
       )}
 
-      {shareOpen && (
-        <ShareDialog
-          open={shareOpen}
-          onOpenChange={setShareOpen}
-          post={post}
-        />
-      )}
+      <ShareDialog
+        open={shareOpen}
+        onOpenChange={setShareOpen}
+        post={post}
+      />
 
-      {collectionModalOpen && (
-        <SaveToCollectionModal
-          isOpen={collectionModalOpen}
-          onClose={() => setCollectionModalOpen(false)}
-          post={post}
-          onSaved={() => setBookmarked(true)}
-          onUnsaved={() => setBookmarked(false)}
-        />
-      )}
+      <SaveToCollectionModal
+        isOpen={collectionModalOpen}
+        onClose={() => setCollectionModalOpen(false)}
+        post={post}
+        onSaved={() => setBookmarked(true)}
+        onUnsaved={() => setBookmarked(false)}
+      />
 
-      {qrModalOpen && (
-        <NovaQRCodeModal
-          isOpen={qrModalOpen}
-          onClose={() => setQrModalOpen(false)}
-          url={`${window.location.origin}/post/${post?._id}`}
-          title={post?.author?.username || "Nova Post"}
-          subtitle="Scan to view post"
-          avatar={post?.author?.profilePicture}
-          type="post"
-        />
-      )}
+      <NovaQRCodeModal
+        isOpen={qrModalOpen}
+        onClose={() => setQrModalOpen(false)}
+        url={`${window.location.origin}/post/${post?._id}`}
+        title={post?.author?.username || "Nova Post"}
+        subtitle="Scan to view post"
+        avatar={post?.author?.profilePicture}
+        type="post"
+      />
 
       {quoteModalOpen && (
         <QuotePostModal

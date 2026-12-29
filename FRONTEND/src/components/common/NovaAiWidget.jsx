@@ -102,28 +102,25 @@ const NovaAiWidget = () => {
             role="dialog"
             aria-modal="false"
             aria-label="Nova AI Assistant"
-            initial={{ opacity: 0, y: 36, scale: 0.72, filter: "blur(6px)" }}
+            initial={{ opacity: 0, y: 28, scale: 0.84 }}
             animate={{
               opacity: 1,
               y: 0,
               scale: 1,
-              filter: "blur(0px)",
               transition: {
                 type: "spring",
-                stiffness: 360,
-                damping: 28,
-                mass: 0.85,
-                opacity: { duration: 0.22, ease: "easeOut" },
-                filter: { duration: 0.22, ease: "easeOut" },
+                stiffness: 400,
+                damping: 30,
+                mass: 0.8,
+                opacity: { duration: 0.18, ease: "easeOut" },
               },
             }}
             exit={{
               opacity: 0,
-              y: 34,
-              scale: 0.72,
-              filter: "blur(5px)",
+              y: 22,
+              scale: 0.88,
               transition: {
-                duration: 0.26,
+                duration: 0.18,
                 ease: [0.4, 0, 1, 1],
               },
             }}

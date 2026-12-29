@@ -15,7 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { useBackButtonClose } from "@/hooks/useBackButtonClose";
+import { useBackButtonClose, useBodyScrollLock } from "@/hooks/useBackButtonClose";
 import {
   canvasToPngBlob,
   getPostMediaItems,
@@ -42,6 +42,7 @@ const StoryCardModal = ({ isOpen, onClose, post, profile, postUrl }) => {
   const [copiedImg, setCopiedImg] = useState(false);
 
   useBackButtonClose(Boolean(isOpen), onClose);
+  useBodyScrollLock(Boolean(isOpen));
 
   const mediaItems = useMemo(() => (isProfile ? [] : getPostMediaItems(post)), [isProfile, post]);
   const activePreset = useMemo(
@@ -212,7 +213,7 @@ const StoryCardModal = ({ isOpen, onClose, post, profile, postUrl }) => {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18, ease: "easeOut" }}
-          className="fixed inset-0 z-[10050] flex items-center justify-center p-3 sm:p-5 bg-black/75 backdrop-blur-md overflow-y-auto"
+          className="fixed inset-0 z-[10050] flex items-center justify-center p-2.5 sm:p-5 bg-black/75 backdrop-blur-md overflow-hidden overscroll-contain touch-none"
           onClick={onClose}
           role="dialog"
           aria-modal="true"
@@ -220,86 +221,100 @@ const StoryCardModal = ({ isOpen, onClose, post, profile, postUrl }) => {
         >
           <motion.div
             key="story-card-dialog"
-            initial={{ opacity: 0, scale: 0.88, y: 24, filter: "blur(4px)" }}
+            initial={{ opacity: 0, scale: 0.92, y: 20 }}
             animate={{
               opacity: 1,
               scale: 1,
               y: 0,
-              filter: "blur(0px)",
-              transition: { type: "spring", stiffness: 360, damping: 28, mass: 0.85 },
+              transition: { type: "spring", stiffness: 400, damping: 30, mass: 0.8 },
             }}
             exit={{
               opacity: 0,
-              scale: 0.9,
-              y: 22,
-              filter: "blur(4px)",
-              transition: { duration: 0.22, ease: [0.4, 0, 1, 1] },
+              scale: 0.94,
+              y: 14,
+              transition: { duration: 0.18, ease: [0.4, 0, 1, 1] },
             }}
-            className="w-full max-w-[820px] max-h-[92dvh] my-auto flex flex-col md:flex-row rounded-3xl border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] shadow-2xl overflow-y-auto md:overflow-hidden will-change-transform"
+            className="w-full max-w-[820px] max-h-[90dvh] md:h-[min(86dvh,680px)] flex flex-col md:flex-row rounded-3xl border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] shadow-2xl overflow-hidden overscroll-contain touch-auto will-change-transform"
             onClick={(e) => e.stopPropagation()}
           >
-        {/* ═══ LEFT / TOP: LIVE PREVIEW ═══ */}
-        <div className="relative flex-1 min-h-[220px] sm:min-h-[280px] max-h-[44dvh] md:max-h-[92dvh] bg-[var(--background)]/70 flex items-center justify-center p-4 sm:p-6 overflow-hidden border-b md:border-b-0 md:border-r border-[var(--border)]/60">
-          <button
-            type="button"
-            onClick={onClose}
-            className="md:hidden absolute top-3 right-3 z-20 size-9 rounded-full flex items-center justify-center bg-black/50 text-white border border-white/15 backdrop-blur-md cursor-pointer"
-            aria-label="Close"
-          >
-            <X className="size-4" />
-          </button>
-
-          <div
-            className={`relative h-full w-auto flex items-center justify-center rounded-2xl overflow-hidden shadow-2xl ring-1 ring-white/10 transition-all duration-200 ${
-              aspect === "story" ? "aspect-[9/16]" : "aspect-[4/5]"
-            }`}
-            style={{
-              maxHeight: "calc(min(84dvh, 660px))",
-              maxWidth: "100%",
-            }}
-          >
-            <canvas
-              ref={canvasRef}
-              className="block w-full h-full object-contain"
-              aria-label="Story card preview"
-            />
-            {rendering && (
-              <div className="absolute inset-0 flex items-center justify-center bg-black/30 backdrop-blur-[2px]">
-                <Loader2 className="size-6 animate-spin text-white" />
+            {/* ═══ MOBILE PINNED HEADER ═══ */}
+            <div className="md:hidden shrink-0 flex items-center justify-between px-4 py-3 border-b border-[var(--border)]/60 bg-[var(--surface)]">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="size-8 rounded-xl bg-[var(--primary)]/15 border border-[var(--primary)]/30 flex items-center justify-center text-[var(--primary)] shrink-0">
+                  <Sparkles className="size-4" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-semibold leading-tight truncate">
+                    {isProfile ? "Profile Card" : "Story Card"}
+                  </h3>
+                  <p className="text-[11px] text-[var(--muted-foreground)] truncate">
+                    Ready for WhatsApp &amp; IG Status
+                  </p>
+                </div>
               </div>
-            )}
-          </div>
-        </div>
-
-        {/* ═══ RIGHT / BOTTOM: CONTROLS ═══ */}
-        <div className="w-full md:w-[320px] shrink-0 flex flex-col max-h-[42dvh] md:max-h-[92dvh]">
-          {/* Header */}
-          <div className="flex items-center justify-between px-4 py-3.5 border-b border-[var(--border)]/60">
-            <div className="flex items-center gap-2">
-              <div className="size-8 rounded-xl bg-[var(--primary)]/15 border border-[var(--primary)]/30 flex items-center justify-center text-[var(--primary)]">
-                <Sparkles className="size-4" />
-              </div>
-              <div>
-                <h3 className="text-sm font-semibold leading-tight">
-                  {isProfile ? "Profile Card" : "Story Card"}
-                </h3>
-                <p className="text-[11px] text-[var(--muted-foreground)]">
-                  Ready for WhatsApp &amp; IG Status
-                </p>
-              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                className="size-8 rounded-full flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-2)] transition-colors cursor-pointer shrink-0"
+                aria-label="Close"
+              >
+                <X className="size-4" />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="hidden md:flex size-8 rounded-full items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
-              aria-label="Close"
-            >
-              <X className="size-4" />
-            </button>
-          </div>
 
-          {/* Scrollable controls */}
-          <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-4 scroll-hide">
+            {/* ═══ UNIFIED SCROLLABLE BODY ON MOBILE / SPLIT PANES ON DESKTOP ═══ */}
+            <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-y-auto md:overflow-hidden overscroll-contain scroll-hide">
+              {/* ─── LEFT / TOP: LIVE PREVIEW ─── */}
+              <div className="relative shrink-0 md:shrink md:flex-1 bg-[var(--background)]/70 flex items-center justify-center px-4 py-3.5 sm:p-5 md:p-6 border-b md:border-b-0 md:border-r border-[var(--border)]/60">
+                <div
+                  className={`relative mx-auto flex items-center justify-center rounded-2xl overflow-hidden shadow-2xl ring-1 ring-white/10 transition-all duration-200 ${
+                    aspect === "story"
+                      ? "w-[min(220px,56vw)] md:w-auto md:h-full md:max-h-full aspect-[9/16]"
+                      : "w-[min(260px,68vw)] md:w-auto md:h-full md:max-h-full aspect-[4/5]"
+                  }`}
+                >
+                  <canvas
+                    ref={canvasRef}
+                    className="block w-full h-full object-contain"
+                    aria-label="Story card preview"
+                  />
+                  {rendering && (
+                    <div className="absolute inset-0 flex items-center justify-center bg-black/30 backdrop-blur-[2px]">
+                      <Loader2 className="size-6 animate-spin text-white" />
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* ─── RIGHT / BOTTOM: CONTROLS ─── */}
+              <div className="w-full md:w-[320px] shrink-0 flex flex-col md:min-h-0 md:h-full">
+                {/* Desktop Header */}
+                <div className="hidden md:flex shrink-0 items-center justify-between px-4 py-3.5 border-b border-[var(--border)]/60">
+                  <div className="flex items-center gap-2">
+                    <div className="size-8 rounded-xl bg-[var(--primary)]/15 border border-[var(--primary)]/30 flex items-center justify-center text-[var(--primary)]">
+                      <Sparkles className="size-4" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-semibold leading-tight">
+                        {isProfile ? "Profile Card" : "Story Card"}
+                      </h3>
+                      <p className="text-[11px] text-[var(--muted-foreground)]">
+                        Ready for WhatsApp &amp; IG Status
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="size-8 rounded-full flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
+                    aria-label="Close"
+                  >
+                    <X className="size-4" />
+                  </button>
+                </div>
+
+                {/* Controls content */}
+                <div className="md:flex-1 md:overflow-y-auto px-4 py-3.5 space-y-4 scroll-hide overscroll-contain">
             {/* Aspect Ratio */}
             <div className="space-y-1.5">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
@@ -431,8 +446,8 @@ const StoryCardModal = ({ isOpen, onClose, post, profile, postUrl }) => {
             </div>
           </div>
 
-          {/* Actions Footer */}
-          <div className="px-4 py-3 border-t border-[var(--border)]/60 bg-[var(--surface-2)]/35 space-y-2">
+          {/* Desktop Actions Footer */}
+          <div className="hidden md:block shrink-0 px-4 py-3 border-t border-[var(--border)]/60 bg-[var(--surface-2)]/35 space-y-2">
             <button
               type="button"
               onClick={handleShare}
@@ -479,7 +494,57 @@ const StoryCardModal = ({ isOpen, onClose, post, profile, postUrl }) => {
               </button>
             </div>
           </div>
-        </div>
+              </div>
+            </div>
+
+          {/* Mobile Pinned Actions Footer */}
+          <div className="md:hidden shrink-0 px-3.5 py-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom,0px))] border-t border-[var(--border)]/60 bg-[var(--surface)] space-y-2">
+            <button
+              type="button"
+              onClick={handleShare}
+              disabled={rendering || Boolean(busyAction)}
+              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-2xl bg-grad-btn text-white text-xs font-semibold shadow-md hover:opacity-95 active:scale-[0.99] transition-all cursor-pointer disabled:opacity-50"
+            >
+              {busyAction === "share" ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <Share2 className="size-4" />
+              )}
+              <span>Share to Status / Apps</span>
+            </button>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={handleDownload}
+                disabled={rendering || Boolean(busyAction)}
+                className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-xs font-semibold text-[var(--foreground)] active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50"
+              >
+                {busyAction === "download" ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <Download className="size-3.5" />
+                )}
+                <span>Download</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleCopyImage}
+                disabled={rendering || Boolean(busyAction)}
+                className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-xs font-semibold text-[var(--foreground)] active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50"
+              >
+                {busyAction === "copy" ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : copiedImg ? (
+                  <Check className="size-3.5 text-emerald-500" />
+                ) : (
+                  <Copy className="size-3.5" />
+                )}
+                <span>{copiedImg ? "Copied" : "Copy PNG"}</span>
+              </button>
+            </div>
+          </div>
       </motion.div>
     </motion.div>
       )}

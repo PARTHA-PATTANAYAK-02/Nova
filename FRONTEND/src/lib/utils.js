@@ -126,6 +126,33 @@ export const formatTimeAgo = (timestamp) => {
   return date.toLocaleDateString([], { month: "short", day: "numeric" });
 };
 
+/**
+ * Ultra-compact Instagram/Facebook-style relative timestamp: "now", "5m", "10h", "2d", "3w", or "Dec 12".
+ */
+export const formatCompactTimeAgo = (timestamp) => {
+  if (!timestamp) return "";
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return "";
+
+  const now = new Date();
+  const diffSecs = Math.max(0, Math.floor((now.getTime() - date.getTime()) / 1000));
+  if (diffSecs < 60) return "now";
+  const diffMins = Math.floor(diffSecs / 60);
+  if (diffMins < 60) return `${diffMins}m`;
+  const diffHours = Math.floor(diffMins / 60);
+  if (diffHours < 24) return `${diffHours}h`;
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays < 7) return `${diffDays}d`;
+  const diffWeeks = Math.floor(diffDays / 7);
+  if (diffWeeks < 4) return `${diffWeeks}w`;
+  return date.toLocaleDateString(
+    [],
+    date.getFullYear() === now.getFullYear()
+      ? { month: "short", day: "numeric" }
+      : { month: "short", day: "numeric", year: "numeric" },
+  );
+};
+
 export const isSameUser = (a, b) => {
   if (!a || !b) return false;
   const idA = (a?._id || a)?.toString();

@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+// eslint-disable-next-line no-unused-vars -- used in JSX as <motion.*>
+import { AnimatePresence, motion } from "framer-motion";
 import QRCode from "qrcode";
 import {
   DownloadIcon,
@@ -11,7 +13,7 @@ import {
 } from "@animateicons/react/lucide";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { toast } from "sonner";
-import { useBackButtonClose } from "@/hooks/useBackButtonClose";
+import { useBackButtonClose, useBodyScrollLock } from "@/hooks/useBackButtonClose";
 
 const NEON_THEMES = [
   {
@@ -61,6 +63,7 @@ const NovaQRCodeModal = ({
   const [activeTheme, setActiveTheme] = useState(NEON_THEMES[0]);
 
   useBackButtonClose(Boolean(isOpen), onClose);
+  useBodyScrollLock(Boolean(isOpen));
 
   // Animated icon refs
   const downloadIconRef = useRef(null);
@@ -92,8 +95,6 @@ const NovaQRCodeModal = ({
       }
     );
   }, [isOpen, url]);
-
-  if (!isOpen) return null;
 
   const handleCopyLink = async () => {
     try {
@@ -187,14 +188,35 @@ const NovaQRCodeModal = ({
   };
 
   const modal = (
-    <div
-      className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/85 backdrop-blur-md p-3 sm:p-4 select-none overflow-y-auto animate-in fade-in duration-150"
-      onClick={onClose}
-    >
-      <div
-        className="relative my-auto w-full max-w-[340px] max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-3xl bg-[var(--surface)] border border-[var(--border)] p-4 sm:p-5 shadow-2xl flex flex-col items-center animate-in zoom-in-95 duration-150"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          key="nova-qr-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18, ease: "easeOut" }}
+          className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/85 backdrop-blur-md p-3 sm:p-4 select-none overflow-y-auto overscroll-contain"
+          onClick={onClose}
+        >
+          <motion.div
+            key="nova-qr-card"
+            initial={{ opacity: 0, scale: 0.92, y: 16 }}
+            animate={{
+              opacity: 1,
+              scale: 1,
+              y: 0,
+              transition: { type: "spring", stiffness: 400, damping: 30, mass: 0.8 },
+            }}
+            exit={{
+              opacity: 0,
+              scale: 0.94,
+              y: 12,
+              transition: { duration: 0.16, ease: [0.4, 0, 1, 1] },
+            }}
+            className="relative my-auto w-full max-w-[340px] max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-3xl bg-[var(--surface)] border border-[var(--border)] p-4 sm:p-5 shadow-2xl flex flex-col items-center will-change-transform"
+            onClick={(e) => e.stopPropagation()}
+          >
         {/* Close Button */}
         <button
           type="button"
@@ -324,8 +346,10 @@ const NovaQRCodeModal = ({
             <span className="text-[11px] font-medium">Share</span>
           </button>
         </div>
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 
   return typeof document !== "undefined" ? createPortal(modal, document.body) : modal;

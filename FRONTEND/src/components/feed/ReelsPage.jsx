@@ -24,7 +24,7 @@ import CommentDialog from "@/components/comments/CommentDialog";
 import ShareDialog from "@/components/feed/ShareDialog";
 import { fetchExploreCached } from "@/lib/exploreCache";
 import { apiUrl } from "@/lib/api";
-import { fmtCount, getDisplayName, getErrorMessage } from "@/lib/utils";
+import { fmtCount, formatCompactTimeAgo, getDisplayName, getErrorMessage } from "@/lib/utils";
 import { playLikeSound } from "@/lib/sound";
 import { setSelectedPost, updatePost } from "@/redux/postSlice";
 import { updateBookmarks, updateFollowing } from "@/redux/authSlice";
@@ -438,9 +438,15 @@ const ReelSlide = ({
                 <p className="text-[13.5px] font-semibold truncate drop-shadow">
                   {getDisplayName(author, "Creator")}
                 </p>
-                {author.username && (
-                  <p className="text-[11px] text-white/75 truncate leading-tight">
-                    @{author.username}
+                {(author.username || post?.createdAt) && (
+                  <p className="flex items-center gap-1 text-[11px] text-white/75 truncate leading-tight">
+                    {author.username && <span className="truncate">@{author.username}</span>}
+                    {author.username && post?.createdAt && <span aria-hidden="true" className="opacity-60">·</span>}
+                    {post?.createdAt && (
+                      <time dateTime={post.createdAt} className="shrink-0 tabular-nums">
+                        {formatCompactTimeAgo(post.createdAt)}
+                      </time>
+                    )}
                   </p>
                 )}
               </div>

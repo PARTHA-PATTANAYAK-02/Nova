@@ -87,6 +87,17 @@ const ShareDialog = ({ open, onOpenChange, post }) => {
   const [sharingToStory, setSharingToStory] = useState(false);
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [storyCardOpen, setStoryCardOpen] = useState(false);
+  const [cachedPost, setCachedPost] = useState(post || null);
+
+  useEffect(() => {
+    if (post) setCachedPost(post);
+  }, [post]);
+
+  const activePost = post || cachedPost;
+  const activePostUrl =
+    typeof window !== "undefined" && activePost?._id
+      ? `${window.location.origin}/post/${activePost._id}`
+      : "";
 
   // Story Customizer State
   const [isCustomizingStory, setIsCustomizingStory] = useState(false);
@@ -966,18 +977,18 @@ const ShareDialog = ({ open, onOpenChange, post }) => {
     <NovaQRCodeModal
       isOpen={qrModalOpen}
       onClose={() => setQrModalOpen(false)}
-      url={`${window.location.origin}/post/${post?._id}`}
-      title={post?.author?.username || "Nova Post"}
+      url={activePostUrl}
+      title={activePost?.author?.username || "Nova Post"}
       subtitle="Scan to view post"
-      avatar={post?.author?.profilePicture}
+      avatar={activePost?.author?.profilePicture}
       type="post"
     />
 
     <StoryCardModal
       isOpen={storyCardOpen}
       onClose={() => setStoryCardOpen(false)}
-      post={post}
-      postUrl={postUrl}
+      post={activePost}
+      postUrl={activePostUrl}
     />
   </>
   );

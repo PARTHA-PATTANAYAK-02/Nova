@@ -87,6 +87,48 @@ const ensureListener = () => {
  * mobile Back button (or gesture) closes the overlay cleanly instead of
  * navigating back to the previous route.
  */
+let bodyLockCount = 0;
+let prevHtmlOverflow = "";
+let prevBodyOverflow = "";
+let prevHtmlOverscroll = "";
+let prevBodyOverscroll = "";
+
+/**
+ * Ref-counted scroll lock for custom portal modals so background feeds never
+ * scroll or bounce behind open popups on mobile or desktop.
+ */
+export const useBodyScrollLock = (locked) => {
+  useEffect(() => {
+    if (!locked || typeof document === "undefined") return undefined;
+
+    const html = document.documentElement;
+    const body = document.body;
+
+    if (bodyLockCount === 0) {
+      prevHtmlOverflow = html.style.overflow;
+      prevBodyOverflow = body.style.overflow;
+      prevHtmlOverscroll = html.style.overscrollBehavior;
+      prevBodyOverscroll = body.style.overscrollBehavior;
+
+      html.style.overflow = "hidden";
+      body.style.overflow = "hidden";
+      html.style.overscrollBehavior = "none";
+      body.style.overscrollBehavior = "none";
+    }
+    bodyLockCount += 1;
+
+    return () => {
+      bodyLockCount = Math.max(0, bodyLockCount - 1);
+      if (bodyLockCount === 0) {
+        html.style.overflow = prevHtmlOverflow;
+        body.style.overflow = prevBodyOverflow;
+        html.style.overscrollBehavior = prevHtmlOverscroll;
+        body.style.overscrollBehavior = prevBodyOverscroll;
+      }
+    };
+  }, [locked]);
+};
+
 export const useBackButtonClose = (open, onClose) => {
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;

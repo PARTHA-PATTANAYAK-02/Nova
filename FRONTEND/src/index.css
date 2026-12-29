@@ -145,106 +145,129 @@ body[data-scroll-locked] {
 @keyframes modalEnter {
   0% {
     opacity: 0;
-    transform: scale(0.93);
-  }
-  60% {
-    opacity: 1;
-    transform: scale(1.01);
+    transform: translate3d(0, 12px, 0) scale(0.95);
   }
   100% {
     opacity: 1;
-    transform: scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
 @keyframes modalExit {
   0% {
     opacity: 1;
-    transform: scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
   }
   100% {
     opacity: 0;
-    transform: scale(0.95);
+    transform: translate3d(0, 8px, 0) scale(0.96);
   }
 }
 
-@keyframes overlayFadeIn {
+@keyframes sheetSlideUp {
   0% {
-    opacity: 0;
-    backdrop-filter: blur(0px);
-    -webkit-backdrop-filter: blur(0px);
+    opacity: 0.6;
+    transform: translate3d(0, 100%, 0);
   }
   100% {
     opacity: 1;
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes sheetSlideDown {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 100%, 0);
+  }
+}
+
+/* Pure opacity fade — never animate backdrop-filter on mobile GPUs */
+@keyframes overlayFadeIn {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
   }
 }
 
 @keyframes overlayFadeOut {
   0% {
     opacity: 1;
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
   }
   100% {
     opacity: 0;
-    backdrop-filter: blur(0px);
-    -webkit-backdrop-filter: blur(0px);
   }
 }
 
 @keyframes popoverEnter {
   0% {
     opacity: 0;
-    transform: scale(0.93) translateY(-4px);
-  }
-  60% {
-    opacity: 1;
-    transform: scale(1.01) translateY(0.5px);
+    transform: translate3d(0, -4px, 0) scale(0.95);
   }
   100% {
     opacity: 1;
-    transform: scale(1) translateY(0);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
 @keyframes popoverExit {
   0% {
     opacity: 1;
-    transform: scale(1) translateY(0);
+    transform: translate3d(0, 0, 0) scale(1);
   }
   100% {
     opacity: 0;
-    transform: scale(0.95) translateY(-3px);
+    transform: translate3d(0, -3px, 0) scale(0.96);
   }
 }
 
-[data-slot="dialog-overlay"][data-state="open"] {
-  animation: overlayFadeIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+[data-slot="dialog-overlay"][data-state="open"],
+[data-slot="sheet-overlay"][data-state="open"] {
+  animation: overlayFadeIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+  will-change: opacity;
 }
 
-[data-slot="dialog-overlay"][data-state="closed"] {
-  animation: overlayFadeOut 0.2s cubic-bezier(0.4, 0, 1, 1) forwards !important;
+[data-slot="dialog-overlay"][data-state="closed"],
+[data-slot="sheet-overlay"][data-state="closed"] {
+  animation: overlayFadeOut 0.18s cubic-bezier(0.4, 0, 1, 1) forwards !important;
+  will-change: opacity;
 }
 
 [data-slot="dialog-content"][data-state="open"] {
-  animation: modalEnter 0.36s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+  animation: modalEnter 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
   will-change: transform, opacity;
 }
 
 [data-slot="dialog-content"][data-state="closed"] {
-  animation: modalExit 0.2s cubic-bezier(0.4, 0, 0.8, 1) forwards !important;
+  animation: modalExit 0.18s cubic-bezier(0.4, 0, 1, 1) forwards !important;
   will-change: transform, opacity;
 }
 
+@media (max-width: 639px) {
+  [data-slot="dialog-content"][data-state="open"] {
+    animation: sheetSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+    will-change: transform, opacity;
+  }
+
+  [data-slot="dialog-content"][data-state="closed"] {
+    animation: sheetSlideDown 0.2s cubic-bezier(0.4, 0, 1, 1) forwards !important;
+    will-change: transform, opacity;
+  }
+}
+
 [data-slot="popover-content"][data-state="open"] {
-  animation: popoverEnter 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+  animation: popoverEnter 0.2s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
   will-change: transform, opacity;
 }
 
 [data-slot="popover-content"][data-state="closed"] {
-  animation: popoverExit 0.18s cubic-bezier(0.4, 0, 1, 1) forwards !important;
+  animation: popoverExit 0.14s cubic-bezier(0.4, 0, 1, 1) forwards !important;
   will-change: transform, opacity;
 }
 

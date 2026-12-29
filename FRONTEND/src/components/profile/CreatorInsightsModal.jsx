@@ -16,7 +16,7 @@ import {
   Video,
   X,
 } from "lucide-react";
-import { useBackButtonClose } from "@/hooks/useBackButtonClose";
+import { useBackButtonClose, useBodyScrollLock } from "@/hooks/useBackButtonClose";
 
 const RANGES = [
   { id: "7d", label: "7D", days: 7 },
@@ -52,6 +52,7 @@ const CreatorInsightsModal = ({ isOpen, onClose, userProfile }) => {
   const [hoveredBar, setHoveredBar] = useState(null);
 
   useBackButtonClose(Boolean(isOpen), onClose);
+  useBodyScrollLock(Boolean(isOpen));
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -255,7 +256,7 @@ const CreatorInsightsModal = ({ isOpen, onClose, userProfile }) => {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2, ease: "easeOut" }}
-          className="fixed inset-0 z-[10050] flex items-center justify-center p-3 sm:p-5 bg-black/75 backdrop-blur-md"
+          className="fixed inset-0 z-[10050] flex items-center justify-center p-3 sm:p-5 bg-black/75 backdrop-blur-md overscroll-contain"
           onClick={onClose}
           role="dialog"
           aria-modal="true"
@@ -263,20 +264,18 @@ const CreatorInsightsModal = ({ isOpen, onClose, userProfile }) => {
         >
           <motion.div
             key="insights-modal"
-            initial={{ opacity: 0, scale: 0.9, y: 22, filter: "blur(4px)" }}
+            initial={{ opacity: 0, scale: 0.93, y: 18 }}
             animate={{
               opacity: 1,
               scale: 1,
               y: 0,
-              filter: "blur(0px)",
-              transition: { type: "spring", stiffness: 360, damping: 28, mass: 0.85 },
+              transition: { type: "spring", stiffness: 400, damping: 30, mass: 0.8 },
             }}
             exit={{
               opacity: 0,
-              scale: 0.92,
-              y: 18,
-              filter: "blur(4px)",
-              transition: { duration: 0.2, ease: [0.4, 0, 1, 1] },
+              scale: 0.95,
+              y: 12,
+              transition: { duration: 0.18, ease: [0.4, 0, 1, 1] },
             }}
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-[680px] max-h-[90dvh] flex flex-col rounded-3xl border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] shadow-2xl overflow-hidden will-change-transform"
