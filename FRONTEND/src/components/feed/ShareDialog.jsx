@@ -374,7 +374,7 @@ const ShareDialog = ({ open, onOpenChange, post }) => {
             </div>
 
             {/* Quick action buttons footer */}
-            <div className="px-3 sm:px-4 py-3.5 border-t border-[var(--border)]/50 bg-[var(--surface-2)]/40 flex items-center justify-around gap-1 sm:gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 px-3 sm:px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] border-t border-[var(--border)]/50 bg-[var(--surface-2)]/40 gap-x-1 gap-y-2 sm:gap-2">
               <button
                 type="button"
                 onClick={handleCopyLink}
