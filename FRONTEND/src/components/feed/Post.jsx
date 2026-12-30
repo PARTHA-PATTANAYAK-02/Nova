@@ -1262,31 +1262,6 @@ const Post = ({ post, priority = false }) => {
               onDoubleClick={(e) => e.preventDefault()}
             />
 
-            {/* Quick sound toggle pill */}
-            {mediaReady && (
-              <button
-                type="button"
-                aria-label={videoVolume === 0 ? "Unmute video" : "Mute video"}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  const next = videoVolume === 0 ? 1 : 0;
-                  setVideoVolume(next);
-                  if (videoRef.current) {
-                    videoRef.current.volume = next;
-                    videoRef.current.muted = next === 0;
-                  }
-                  showControls();
-                }}
-                className="absolute top-3 left-3 z-20 size-8 rounded-full bg-black/50 backdrop-blur-md border border-white/15 text-white/90 hover:text-white hover:bg-black/75 flex items-center justify-center transition-all active:scale-90 cursor-pointer shadow-md"
-              >
-                {videoVolume === 0 ? (
-                  <VolumeX size={15} />
-                ) : (
-                  <Volume2 size={15} />
-                )}
-              </button>
-            )}
-
             {!videoPlaying && (
               <button
                 type="button"
@@ -1409,7 +1384,10 @@ const Post = ({ post, priority = false }) => {
                     onClick={() => {
                       const next = videoVolume === 0 ? 1 : 0;
                       setVideoVolume(next);
-                      if (videoRef.current) videoRef.current.volume = next;
+                      if (videoRef.current) {
+                        videoRef.current.volume = next;
+                        videoRef.current.muted = next === 0;
+                      }
                       showControls();
                     }}
                     className="size-8 rounded-full flex items-center justify-center hover:bg-white/15 transition-colors outline-none"

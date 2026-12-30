@@ -56,6 +56,27 @@ function toEcoVideoUrl(rawUrl) {
   return `${rawUrl.slice(0, idx + marker.length)}f_auto,q_auto:eco,w_720/${after}`;
 }
 
+function toAmbientPosterUrl(rawUrl) {
+  if (typeof rawUrl !== "string" || !rawUrl.includes("res.cloudinary.com")) {
+    return "";
+  }
+  const marker = "/video/upload/";
+  const idx = rawUrl.indexOf(marker);
+  if (idx === -1) return "";
+  const after = rawUrl.slice(idx + marker.length).split("?")[0];
+  const jpgPath = VIDEO_EXT_RE.test(after)
+    ? after.replace(VIDEO_EXT_RE, ".jpg")
+    : `${after}.jpg`;
+  return `${rawUrl.slice(0, idx + marker.length)}so_auto,w_120,q_50,f_jpg/${jpgPath}`;
+}
+
+function formatSeekTime(seconds) {
+  if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
+  const m = Math.floor(seconds / 60);
+  const s = String(Math.floor(seconds % 60)).padStart(2, "0");
+  return `${m}:${s}`;
+}
+
 function extractReelsFromPosts(posts = []) {
   const reels = [];
   for (const post of posts) {
@@ -78,6 +99,7 @@ function extractReelsFromPosts(posts = []) {
       post,
       rawUrl,
       ecoUrl: toEcoVideoUrl(rawUrl),
+      posterUrl: toAmbientPosterUrl(rawUrl),
     });
   }
   return reels;
@@ -97,6 +119,8 @@ const ReelSlide = ({
   const { user } = useSelector((s) => s.auth);
 
   const videoRef = useRef(null);
+  const scrubberRef = useRef(null);
+  const isSeekingRef = useRef(false);
   const lastTapRef = useRef(0);
   const burstTimerRef = useRef(null);
   const flashTimerRef = useRef(null);
@@ -105,6 +129,7 @@ const ReelSlide = ({
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [isSeeking, setIsSeeking] = useState(false);
   const [captionExpanded, setCaptionExpanded] = useState(false);
   const [heartBurst, setHeartBurst] = useState(false);
   const [tapFlash, setTapFlash] = useState(null); // "play" | "pause" | null
@@ -281,19 +306,54 @@ const ReelSlide = ({
     }
   };
 
-  const handleSeek = (e) => {
+  const seekToClientX = (clientX) => {
+    const bar = scrubberRef.current;
     const v = videoRef.current;
-    if (!v || !duration) return;
-    const val = Number(e.target.value);
-    v.currentTime = val;
-    setProgress(val);
+    if (!bar || !v || !duration) return;
+    const rect = bar.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+    const nextTime = ratio * duration;
+    v.currentTime = nextTime;
+    setProgress(nextTime);
+  };
+
+  const handleScrubStart = (e) => {
+    e.stopPropagation();
+    isSeekingRef.current = true;
+    setIsSeeking(true);
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    } catch {
+      // Ignore capture errors on synthetic events
+    }
+    seekToClientX(e.clientX);
+  };
+
+  const handleScrubMove = (e) => {
+    if (!isSeekingRef.current) return;
+    e.stopPropagation();
+    seekToClientX(e.clientX);
+  };
+
+  const handleScrubEnd = (e) => {
+    if (!isSeekingRef.current) return;
+    e.stopPropagation();
+    seekToClientX(e.clientX);
+    isSeekingRef.current = false;
+    setIsSeeking(false);
+    try {
+      e.currentTarget.releasePointerCapture?.(e.pointerId);
+    } catch {
+      // Ignore release errors
+    }
   };
 
   const pct = duration > 0 ? Math.min(100, (progress / duration) * 100) : 0;
 
   return (
-    <div className="h-full w-full snap-start snap-always flex items-center justify-center md:py-3">
-      <div className="relative w-full h-full md:w-auto md:aspect-[9/16] md:max-w-[calc(100%-24px)] md:max-h-full bg-black md:rounded-3xl md:border md:border-white/10 md:shadow-[0_24px_70px_-20px_rgba(0,0,0,0.85)] overflow-hidden select-none">
+    <div className="h-full w-full snap-start snap-always flex items-center justify-center md:py-4">
+      <div className="relative w-full h-full md:w-auto md:aspect-[9/16] md:max-w-[calc(100%-24px)] md:max-h-full bg-black md:rounded-3xl md:border md:border-white/15 md:shadow-[0_28px_80px_-18px_rgba(0,0,0,0.9)] overflow-hidden select-none">
         {/* Video element */}
         <video
           ref={videoRef}
@@ -311,7 +371,11 @@ const ReelSlide = ({
             const d = e.currentTarget.duration;
             if (d && Number.isFinite(d)) setDuration(d);
           }}
-          onTimeUpdate={(e) => setProgress(e.currentTarget.currentTime || 0)}
+          onTimeUpdate={(e) => {
+            if (!isSeekingRef.current) {
+              setProgress(e.currentTarget.currentTime || 0);
+            }
+          }}
           onPlay={() => setPlaying(true)}
           onPause={() => setPlaying(false)}
           onClick={handleVideoTap}
@@ -480,22 +544,52 @@ const ReelSlide = ({
           )}
         </div>
 
-        {/* Sleek bottom seek bar */}
-        <div className="absolute inset-x-0 bottom-0 z-30 h-1.5 hover:h-2 bg-white/20 transition-all">
+        {/* Touch-friendly bottom seek bar (32px hit target, pointer capture for mobile drag) */}
+        <div
+          ref={scrubberRef}
+          role="slider"
+          aria-label="Seek video"
+          aria-valuemin={0}
+          aria-valuemax={Math.round(duration || 0)}
+          aria-valuenow={Math.round(progress || 0)}
+          tabIndex={0}
+          onPointerDown={handleScrubStart}
+          onPointerMove={handleScrubMove}
+          onPointerUp={handleScrubEnd}
+          onPointerCancel={handleScrubEnd}
+          onClick={(e) => e.stopPropagation()}
+          className="group absolute inset-x-0 bottom-0 z-40 h-8 flex items-end cursor-pointer touch-none select-none"
+        >
+          {/* Floating live timestamp pill while scrubbing */}
+          {isSeeking && duration > 0 && (
+            <div
+              className="pointer-events-none absolute bottom-7 -translate-x-1/2 px-2 py-0.5 rounded-full bg-black/80 border border-white/15 text-[10.5px] font-semibold text-white tabular-nums shadow-lg whitespace-nowrap"
+              style={{ left: `${Math.min(90, Math.max(10, pct))}%` }}
+            >
+              {formatSeekTime(progress)} / {formatSeekTime(duration)}
+            </div>
+          )}
+
+          {/* Track */}
           <div
-            className="h-full bg-[var(--primary)] transition-[width] duration-100"
-            style={{ width: `${pct}%` }}
-          />
-          <input
-            type="range"
-            min={0}
-            max={duration || 1}
-            step={0.05}
-            value={Math.min(progress, duration || 0)}
-            onChange={handleSeek}
-            aria-label="Seek video"
-            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-          />
+            className={`relative w-full bg-white/25 transition-[height] duration-150 ${
+              isSeeking ? "h-[5px]" : "h-[3px] group-hover:h-[5px]"
+            }`}
+          >
+            <div
+              className="h-full bg-[var(--primary)]"
+              style={{ width: `${pct}%` }}
+            />
+            {/* Scrubber thumb dot */}
+            <span
+              className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 rounded-full bg-white shadow-[0_0_10px_rgba(255,255,255,0.85)] transition-transform duration-150 ${
+                isSeeking
+                  ? "size-3.5 scale-100"
+                  : "size-3 scale-0 group-hover:scale-100"
+              }`}
+              style={{ left: `${pct}%` }}
+            />
+          </div>
         </div>
 
         {/* Subtle paused center indicator */}
@@ -589,8 +683,13 @@ const ReelsPage = () => {
   const scrollToIndex = useCallback(
     (nextIdx) => {
       const clamped = Math.max(0, Math.min(reels.length - 1, nextIdx));
+      const container = containerRef.current;
       const el = slideRefs.current[clamped];
-      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      setActiveIndex(clamped);
+      if (container) {
+        const targetTop = el ? el.offsetTop : clamped * container.clientHeight;
+        container.scrollTo({ top: targetTop, behavior: "smooth" });
+      }
     },
     [reels.length]
   );
@@ -670,10 +769,47 @@ const ReelsPage = () => {
     );
   }
 
+  const activePosterUrl = reels[activeIndex]?.posterUrl || "";
+
   return (
-    <div className="relative h-full w-full bg-black overflow-hidden max-md:pb-[calc(4.1rem+env(safe-area-inset-bottom,0px))]">
+    <div className="h-full w-full md:p-3 md:pl-2">
+      <div className="relative h-full w-full bg-[#07070c] overflow-hidden md:rounded-3xl md:border md:border-[var(--border)]/60 md:shadow-[0_24px_64px_-32px_rgba(0,0,0,0.65)] max-md:pb-[calc(4.1rem+env(safe-area-inset-bottom,0px))]">
+      {/* Cinema-style ambient glow — crossfades smoothly with the active reel */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-0 overflow-hidden bg-[#07070c]"
+      >
+        {reels.map((reel, idx) => {
+          const isCurrent = idx === activeIndex;
+          const isNearby = Math.abs(idx - activeIndex) <= 1;
+          if (!reel.posterUrl || !isNearby) return null;
+          return (
+            <img
+              key={`ambient-${reel.id}`}
+              src={reel.posterUrl}
+              alt=""
+              loading="eager"
+              decoding="async"
+              className={`absolute inset-0 size-full object-cover scale-125 blur-[68px] saturate-[1.4] transition-opacity duration-500 ease-out ${
+                isCurrent ? "opacity-45" : "opacity-0"
+              }`}
+            />
+          );
+        })}
+        {!activePosterUrl && (
+          <div
+            className="absolute inset-0 size-full opacity-30"
+            style={{
+              background:
+                "radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--primary) 40%, transparent), transparent 65%)",
+            }}
+          />
+        )}
+        <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/40 to-black/72" />
+      </div>
+
       {/* Floating top header */}
-      <div className="pointer-events-none absolute top-0 inset-x-0 z-30 flex items-center justify-between px-4 py-3 bg-gradient-to-b from-black/65 to-transparent">
+      <div className="pointer-events-none absolute top-0 inset-x-0 z-30 flex items-center justify-between px-4 py-3 bg-gradient-to-b from-black/55 to-transparent">
         <div className="flex items-center gap-2.5 pointer-events-auto">
           <button
             type="button"
@@ -690,21 +826,17 @@ const ReelsPage = () => {
             </h1>
           </div>
         </div>
-
-        <span className="px-2.5 py-1 rounded-full bg-black/45 backdrop-blur-md border border-white/15 text-[11px] font-semibold text-white/90 tabular-nums">
-          {activeIndex + 1} / {reels.length}
-        </span>
       </div>
 
       {/* Desktop floating up/down navigation chevrons */}
       {reels.length > 1 && (
-        <div className="hidden md:flex flex-col gap-2 fixed right-6 top-1/2 -translate-y-1/2 z-30">
+        <div className="hidden md:flex flex-col gap-2 absolute right-5 top-1/2 -translate-y-1/2 z-40">
           <button
             type="button"
             onClick={() => scrollToIndex(activeIndex - 1)}
             disabled={activeIndex === 0}
             aria-label="Previous reel"
-            className="size-10 rounded-full bg-[var(--surface)]/80 hover:bg-[var(--surface-2)] backdrop-blur-md border border-[var(--border)] flex items-center justify-center text-[var(--foreground)] disabled:opacity-35 cursor-pointer transition-all"
+            className="size-10 rounded-full bg-black/50 hover:bg-black/75 backdrop-blur-md border border-white/15 flex items-center justify-center text-white disabled:opacity-30 cursor-pointer transition-all active:scale-90 shadow-lg"
           >
             <ChevronUp className="size-5" />
           </button>
@@ -713,7 +845,7 @@ const ReelsPage = () => {
             onClick={() => scrollToIndex(activeIndex + 1)}
             disabled={activeIndex === reels.length - 1}
             aria-label="Next reel"
-            className="size-10 rounded-full bg-[var(--surface)]/80 hover:bg-[var(--surface-2)] backdrop-blur-md border border-[var(--border)] flex items-center justify-center text-[var(--foreground)] disabled:opacity-35 cursor-pointer transition-all"
+            className="size-10 rounded-full bg-black/50 hover:bg-black/75 backdrop-blur-md border border-white/15 flex items-center justify-center text-white disabled:opacity-30 cursor-pointer transition-all active:scale-90 shadow-lg"
           >
             <ChevronDown className="size-5" />
           </button>
@@ -723,7 +855,7 @@ const ReelsPage = () => {
       {/* Vertical scroll-snap Reels feed */}
       <div
         ref={containerRef}
-        className="h-full w-full overflow-y-scroll snap-y snap-mandatory no-scrollbar scroll-smooth"
+        className="relative z-10 h-full w-full overflow-y-scroll snap-y snap-mandatory no-scrollbar"
       >
         {reels.map((reel, idx) => (
           <div
@@ -753,6 +885,7 @@ const ReelsPage = () => {
         onOpenChange={(v) => !v && setSharePost(null)}
         post={sharePost}
       />
+      </div>
     </div>
   );
 };
