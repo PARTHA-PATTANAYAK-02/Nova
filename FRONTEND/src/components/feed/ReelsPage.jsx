@@ -105,6 +105,131 @@ function extractReelsFromPosts(posts = []) {
   return reels;
 }
 
+const LAST_REEL_ID_KEY = "nova_last_reel_id";
+const LAST_REEL_INDEX_KEY = "nova_last_reel_index";
+const SEEN_REELS_KEY = "nova_seen_reels";
+const REELS_SEED_KEY = "nova_reels_order_seed";
+const MAX_SEEN_REELS = 200;
+const lastReelTimeMap = new Map();
+
+function readSeenReelIds() {
+  try {
+    const raw = localStorage.getItem(SEEN_REELS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(parsed) ? parsed.map(String) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function markReelSeen(id) {
+  if (!id) return;
+  try {
+    const raw = localStorage.getItem(SEEN_REELS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    const list = Array.isArray(parsed) ? parsed.map(String) : [];
+    const key = String(id);
+    if (list[list.length - 1] === key) return;
+    const filtered = list.filter((x) => x !== key);
+    filtered.push(key);
+    const trimmed = filtered.slice(-MAX_SEEN_REELS);
+    localStorage.setItem(SEEN_REELS_KEY, JSON.stringify(trimmed));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function getSessionOrderSeed() {
+  try {
+    const existing = sessionStorage.getItem(REELS_SEED_KEY);
+    if (existing) return existing;
+    const seed = String(Math.floor(Math.random() * 1e9));
+    sessionStorage.setItem(REELS_SEED_KEY, seed);
+    return seed;
+  } catch {
+    return "nova-default";
+  }
+}
+
+function seededUnitHash(input) {
+  let hash = 2166136261;
+  for (let i = 0; i < input.length; i += 1) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return ((hash >>> 0) % 10000) / 10000;
+}
+
+/**
+ * Instagram-lite client ranking (100% free, zero extra API calls):
+ * - Unseen reels come first (cycles cleanly once all reels are seen)
+ * - Boosts engagement (log-scaled likes + comments), freshness & followed creators
+ * - Places current user's own videos later for better discovery
+ * - Stable seeded jitter per session so fresh sessions feel varied without mid-session jumps
+ */
+function rankReels(reels, currentUser, seenSet, seed) {
+  if (!Array.isArray(reels) || reels.length <= 1) return reels;
+
+  const myId = currentUser?._id?.toString() || "";
+  const followingIds = new Set(
+    (currentUser?.following || []).map((id) => (id?._id || id)?.toString()).filter(Boolean)
+  );
+  const hasUnseen = reels.some((r) => !seenSet.has(r.id));
+  const nowMs = Date.now();
+
+  return reels
+    .map((reel) => {
+      const post = reel.post || {};
+      const authorId = (post.author?._id || post.author)?.toString() || "";
+      const likes = post.likes?.length || 0;
+      const comments = post.comments?.length || 0;
+      const createdMs = new Date(post.createdAt || 0).getTime();
+      const ageDays = createdMs > 0 ? Math.max(0, (nowMs - createdMs) / 86400000) : 30;
+
+      const engagementScore = Math.log1p(likes * 1.5 + comments * 2.5) * 3;
+      const freshnessScore = Math.max(0, 4 - ageDays * 0.25);
+      const followingBoost = followingIds.has(authorId) ? 2 : 0;
+      const ownPenalty = myId && authorId === myId ? -6 : 0;
+      const unseenBoost = hasUnseen && !seenSet.has(reel.id) ? 10 : 0;
+      const jitter = seededUnitHash(`${seed}:${reel.id}`) * 1.5;
+
+      return {
+        reel,
+        score:
+          unseenBoost +
+          engagementScore +
+          freshnessScore +
+          followingBoost +
+          ownPenalty +
+          jitter,
+      };
+    })
+    .sort((a, b) => b.score - a.score)
+    .map((entry) => entry.reel);
+}
+
+function readSavedReelPosition() {
+  try {
+    const id = sessionStorage.getItem(LAST_REEL_ID_KEY) || "";
+    const rawIdx = sessionStorage.getItem(LAST_REEL_INDEX_KEY);
+    const idx = rawIdx !== null ? Number(rawIdx) : -1;
+    return { id, idx: Number.isFinite(idx) ? idx : -1 };
+  } catch {
+    return { id: "", idx: -1 };
+  }
+}
+
+function saveReelPosition(id, idx) {
+  try {
+    if (id) sessionStorage.setItem(LAST_REEL_ID_KEY, String(id));
+    if (Number.isFinite(idx) && idx >= 0) {
+      sessionStorage.setItem(LAST_REEL_INDEX_KEY, String(idx));
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 const ReelSlide = ({
   reel,
   isActive,
@@ -368,12 +493,26 @@ const ReelSlide = ({
             }
           }}
           onLoadedMetadata={(e) => {
-            const d = e.currentTarget.duration;
-            if (d && Number.isFinite(d)) setDuration(d);
+            const v = e.currentTarget;
+            const d = v.duration;
+            if (d && Number.isFinite(d)) {
+              setDuration(d);
+              const savedTime = lastReelTimeMap.get(reel.id);
+              if (
+                typeof savedTime === "number" &&
+                savedTime > 0.5 &&
+                savedTime < d - 0.5
+              ) {
+                v.currentTime = savedTime;
+                setProgress(savedTime);
+              }
+            }
           }}
           onTimeUpdate={(e) => {
             if (!isSeekingRef.current) {
-              setProgress(e.currentTarget.currentTime || 0);
+              const t = e.currentTarget.currentTime || 0;
+              setProgress(t);
+              if (t > 0.5) lastReelTimeMap.set(reel.id, t);
             }
           }}
           onPlay={() => setPlaying(true)}
@@ -612,8 +751,13 @@ const ReelSlide = ({
 const ReelsPage = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
+  const { user } = useSelector((s) => s.auth);
+  const userRef = useRef(user);
+  userRef.current = user;
+
   const containerRef = useRef(null);
   const slideRefs = useRef([]);
+  const hasRestoredRef = useRef(false);
 
   const [reels, setReels] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -635,7 +779,10 @@ const ReelsPage = () => {
     setError("");
     try {
       const data = await fetchExploreCached({ force });
-      setReels(extractReelsFromPosts(data.posts || []));
+      const extracted = extractReelsFromPosts(data.posts || []);
+      const seenSet = readSeenReelIds();
+      const seed = getSessionOrderSeed();
+      setReels(rankReels(extracted, userRef.current, seenSet, seed));
     } catch (err) {
       setError(err?.response?.data?.message || err?.message || "Could not load Reels.");
     } finally {
@@ -647,6 +794,52 @@ const ReelsPage = () => {
     loadReels(false);
   }, [loadReels]);
 
+  // Restore last watched reel position once reels are ready
+  useEffect(() => {
+    if (loading || reels.length === 0 || hasRestoredRef.current) return undefined;
+
+    const { id: savedId, idx: savedIdx } = readSavedReelPosition();
+    let targetIdx = 0;
+    if (savedId) {
+      const byId = reels.findIndex((r) => r.id === savedId);
+      if (byId >= 0) targetIdx = byId;
+      else if (savedIdx >= 0) targetIdx = Math.min(savedIdx, reels.length - 1);
+    } else if (savedIdx >= 0) {
+      targetIdx = Math.min(savedIdx, reels.length - 1);
+    }
+
+    setActiveIndex(targetIdx);
+
+    const rafId = window.requestAnimationFrame(() => {
+      const container = containerRef.current;
+      const el = slideRefs.current[targetIdx];
+      if (container && targetIdx > 0) {
+        const targetTop = el ? el.offsetTop : targetIdx * container.clientHeight;
+        container.scrollTo({ top: targetTop, behavior: "auto" });
+      }
+      // Allow scroll observer & persistence only after the initial jump settles
+      window.requestAnimationFrame(() => {
+        hasRestoredRef.current = true;
+      });
+    });
+
+    return () => window.cancelAnimationFrame(rafId);
+  }, [loading, reels]);
+
+  // Persist currently viewed reel & mark as seen after staying 1.5s
+  useEffect(() => {
+    if (!hasRestoredRef.current || reels.length === 0) return undefined;
+    const current = reels[activeIndex];
+    if (!current?.id) return undefined;
+
+    saveReelPosition(current.id, activeIndex);
+    const seenTimer = window.setTimeout(() => {
+      markReelSeen(current.id);
+    }, 1500);
+
+    return () => window.clearTimeout(seenTimer);
+  }, [activeIndex, reels]);
+
   // Track which reel is currently in view (strictly 1 active playing video at a time)
   useEffect(() => {
     if (reels.length === 0) return undefined;
@@ -655,6 +848,7 @@ const ReelsPage = () => {
 
     const io = new IntersectionObserver(
       (entries) => {
+        if (!hasRestoredRef.current) return;
         for (const entry of entries) {
           if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
             const idx = Number(entry.target.dataset.reelIndex);
