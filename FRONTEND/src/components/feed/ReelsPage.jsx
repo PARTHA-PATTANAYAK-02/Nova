@@ -411,49 +411,49 @@ const ReelSlide = ({
           </div>
         )}
 
-        {/* Right vertical action rail */}
-        <div className="absolute right-3 bottom-16 md:bottom-12 z-20 flex flex-col items-center gap-4">
+        {/* Right vertical action rail (compact on desktop, touch-sized on mobile) */}
+        <div className="absolute right-3 md:right-2.5 bottom-16 md:bottom-5 z-20 flex flex-col items-center gap-4 md:gap-2.5">
           <button
             type="button"
             onClick={handleLike}
-            className="flex flex-col items-center gap-1 text-white active:scale-90 transition-transform cursor-pointer"
+            className="flex flex-col items-center gap-1 md:gap-0.5 text-white active:scale-90 transition-transform cursor-pointer"
             aria-label={liked ? "Unlike reel" : "Like reel"}
           >
-            <span className="size-11 rounded-full bg-black/40 backdrop-blur-md border border-white/15 flex items-center justify-center">
+            <span className="size-11 md:size-9 rounded-full bg-black/40 backdrop-blur-md border border-white/15 flex items-center justify-center">
               <Heart
-                className={`size-5.5 transition-colors ${
+                className={`size-5.5 md:size-4 transition-colors ${
                   liked ? "text-rose-500 fill-rose-500" : "text-white"
                 }`}
                 strokeWidth={2}
               />
             </span>
-            <span className="text-[11px] font-semibold drop-shadow">
-              {fmtCount(likeCount)}
+            <span className="text-[11px] md:text-[10.5px] font-semibold drop-shadow leading-none tabular-nums">
+              {fmtCount(likeCount) || "0"}
             </span>
           </button>
 
           <button
             type="button"
             onClick={() => onOpenComments(post)}
-            className="flex flex-col items-center gap-1 text-white active:scale-90 transition-transform cursor-pointer"
+            className="flex flex-col items-center gap-1 md:gap-0.5 text-white active:scale-90 transition-transform cursor-pointer"
             aria-label="Comments"
           >
-            <span className="size-11 rounded-full bg-black/40 backdrop-blur-md border border-white/15 flex items-center justify-center">
-              <MessageCircle className="size-5.5" strokeWidth={2} />
+            <span className="size-11 md:size-9 rounded-full bg-black/40 backdrop-blur-md border border-white/15 flex items-center justify-center">
+              <MessageCircle className="size-5.5 md:size-4" strokeWidth={2} />
             </span>
-            <span className="text-[11px] font-semibold drop-shadow">
-              {fmtCount(post.comments?.length || 0)}
+            <span className="text-[11px] md:text-[10.5px] font-semibold drop-shadow leading-none tabular-nums">
+              {fmtCount(post.comments?.length || 0) || "0"}
             </span>
           </button>
 
           <button
             type="button"
             onClick={() => onOpenShare(post)}
-            className="flex flex-col items-center gap-1 text-white active:scale-90 transition-transform cursor-pointer"
+            className="flex flex-col items-center gap-1 md:gap-0.5 text-white active:scale-90 transition-transform cursor-pointer"
             aria-label="Share reel"
           >
-            <span className="size-11 rounded-full bg-black/40 backdrop-blur-md border border-white/15 flex items-center justify-center">
-              <Send className="size-5" strokeWidth={2} />
+            <span className="size-11 md:size-9 rounded-full bg-black/40 backdrop-blur-md border border-white/15 flex items-center justify-center">
+              <Send className="size-5 md:size-4" strokeWidth={2} />
             </span>
           </button>
 
@@ -461,12 +461,12 @@ const ReelSlide = ({
             type="button"
             onClick={handleBookmark}
             disabled={bookmarkBusy}
-            className="flex flex-col items-center gap-1 text-white active:scale-90 transition-transform cursor-pointer"
+            className="flex flex-col items-center gap-1 md:gap-0.5 text-white active:scale-90 transition-transform cursor-pointer"
             aria-label={isBookmarked ? "Unsave reel" : "Save reel"}
           >
-            <span className="size-11 rounded-full bg-black/40 backdrop-blur-md border border-white/15 flex items-center justify-center">
+            <span className="size-11 md:size-9 rounded-full bg-black/40 backdrop-blur-md border border-white/15 flex items-center justify-center">
               <Bookmark
-                className={`size-5 ${
+                className={`size-5 md:size-4 ${
                   isBookmarked ? "text-amber-400 fill-amber-400" : "text-white"
                 }`}
                 strokeWidth={2}
@@ -477,15 +477,19 @@ const ReelSlide = ({
           <button
             type="button"
             onClick={onToggleMute}
-            className="size-10 rounded-full bg-black/45 backdrop-blur-md border border-white/15 flex items-center justify-center text-white active:scale-90 transition-transform cursor-pointer"
+            className="size-10 md:size-8 rounded-full bg-black/45 backdrop-blur-md border border-white/15 flex items-center justify-center text-white active:scale-90 transition-transform cursor-pointer"
             aria-label={muted ? "Unmute" : "Mute"}
           >
-            {muted ? <VolumeX className="size-4.5" /> : <Volume2 className="size-4.5" />}
+            {muted ? (
+              <VolumeX className="size-4.5 md:size-3.5" />
+            ) : (
+              <Volume2 className="size-4.5 md:size-3.5" />
+            )}
           </button>
         </div>
 
         {/* Bottom-left author & caption */}
-        <div className="absolute left-3.5 right-18 bottom-6 md:bottom-5 z-20 space-y-2 text-white">
+        <div className="absolute left-3.5 right-18 md:right-14 bottom-6 md:bottom-5 z-20 space-y-2 text-white">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
