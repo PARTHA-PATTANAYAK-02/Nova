@@ -15,11 +15,11 @@ import { useSelector, useDispatch } from "react-redux";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import CreatePost from "@/components/feed/CreatePost";
 import CreateStoryDialog from "@/components/feed/CreateStoryDialog";
+import MobileNotificationsSheet from "@/components/notifications/MobileNotificationsSheet";
 import { toast } from "sonner";
 import axios from "axios";
 import { setAuthUser } from "@/redux/authSlice";
 import { setPosts, setSelectedPost } from "@/redux/postSlice";
-import { markNotificationsRead } from "@/redux/rtnSlice";
 import { getDisplayName, getErrorMessage, getProfileCompletion } from "@/lib/utils";
 import { apiUrl } from "@/lib/api";
 import {
@@ -60,6 +60,7 @@ const MobileBottomNav = () => {
   const location = useLocation();
   const [open, setOpen] = useState(false);
   const [storyOpen, setStoryOpen] = useState(false);
+  const [notifSheetOpen, setNotifSheetOpen] = useState(false);
   const [fabOpen, setFabOpen] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [profileMenuMounted, setProfileMenuMounted] = useState(false);
@@ -136,13 +137,7 @@ const MobileBottomNav = () => {
 
   const handleOpenNotifications = () => {
     setShowProfileMenu(false);
-    if (unreadCount > 0) {
-      dispatch(markNotificationsRead());
-      axios
-        .patch(apiUrl("/api/v1/user/notifications/read"), {}, { withCredentials: true })
-        .catch(() => undefined);
-    }
-    navigate("/notifications");
+    setNotifSheetOpen(true);
   };
 
   const handleLogout = async () => {
@@ -701,6 +696,10 @@ const MobileBottomNav = () => {
       )}
 
       <CreatePost open={open} setOpen={setOpen} />
+      <MobileNotificationsSheet
+        open={notifSheetOpen}
+        onOpenChange={setNotifSheetOpen}
+      />
       {storyOpen && (
         <CreateStoryDialog
           open={storyOpen}

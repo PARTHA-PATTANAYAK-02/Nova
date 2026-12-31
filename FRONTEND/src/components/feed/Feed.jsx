@@ -1,16 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useDispatch, useSelector } from "react-redux";
-import { Link, useNavigate } from "react-router-dom";
-import axios from "axios";
+import { useSelector } from "react-redux";
+import { Link } from "react-router-dom";
 import StoriesBar from "@/components/feed/StoriesBar";
 import Posts from "@/components/feed/Posts";
 import Post from "@/components/feed/Post";
 import MobileSuggested from "@/components/users/MobileSuggested";
+import MobileNotificationsSheet from "@/components/notifications/MobileNotificationsSheet";
 import { ErrorState } from "@/components/common/RequestState";
 import { fetchExploreCached, getExploreCacheSnapshot } from "@/lib/exploreCache";
 import { getDisplayName } from "@/lib/utils";
-import { apiUrl } from "@/lib/api";
-import { markNotificationsRead } from "@/redux/rtnSlice";
 import { ArrowDown, ArrowUpRight, Bell, Compass, Loader2, MessageCircle, Search, Zap } from "lucide-react";
 import { playCommentSound } from "@/lib/sound";
 
@@ -99,26 +97,19 @@ const FeedGreeting = React.memo(({ user }) => {
 FeedGreeting.displayName = "FeedGreeting";
 
 const Feed = ({ requestState }) => {
-  const dispatch = useDispatch();
-  const navigate = useNavigate();
   const { user } = useSelector((s) => s.auth);
   const { likeNotification, unreadCount } = useSelector(
     (s) => s.realTimeNotification
   );
+  const [notifSheetOpen, setNotifSheetOpen] = useState(false);
   const unreadMessageCount = useMemo(
     () => (likeNotification || []).filter((n) => n?.type === "message" && !n?.read).length,
     [likeNotification]
   );
 
   const handleOpenNotifications = useCallback(() => {
-    if (unreadCount > 0) {
-      dispatch(markNotificationsRead());
-      axios
-        .patch(apiUrl("/api/v1/user/notifications/read"), {}, { withCredentials: true })
-        .catch(() => undefined);
-    }
-    navigate("/notifications");
-  }, [dispatch, navigate, unreadCount]);
+    setNotifSheetOpen(true);
+  }, []);
 
   const [activeTab, setActiveTab] = useState("feed");
   const initialSnapshot = getExploreCacheSnapshot();
@@ -454,6 +445,10 @@ const Feed = ({ requestState }) => {
       <div className="lg:hidden mt-8 mb-4">
         <MobileSuggested />
       </div>
+      <MobileNotificationsSheet
+        open={notifSheetOpen}
+        onOpenChange={setNotifSheetOpen}
+      />
     </div>
   );
 };
