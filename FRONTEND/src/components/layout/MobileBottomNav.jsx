@@ -175,9 +175,9 @@ const MobileBottomNav = () => {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.18, ease: "easeOut" }}
+            transition={{ duration: 0.14, ease: "easeOut" }}
             onClick={() => setFabOpen(false)}
-            className="md:hidden fixed inset-0 z-40 bg-black/35 backdrop-blur-[2px]"
+            className="md:hidden fixed inset-0 z-40 bg-black/45 will-change-[opacity]"
             aria-hidden="true"
           />
         )}
@@ -199,17 +199,26 @@ const MobileBottomNav = () => {
           paddingBottom: "calc(0.65rem + env(safe-area-inset-bottom, 0px))",
         }}
       >
-        {/* Curved-notch frosted glass pill wrapper (drop-shadow follows the notch!) */}
-        <div
-          className="pointer-events-auto relative h-[64px] max-w-md mx-auto"
-          style={{
-            filter: "drop-shadow(0 12px 26px rgba(0, 0, 0, 0.42))",
-          }}
-        >
+        {/* Curved-notch frosted glass pill wrapper (shadow isolated from animated FAB!) */}
+        <div className="pointer-events-auto relative h-[64px] max-w-md mx-auto">
+          {/* Isolated static drop-shadow layer matching the curved notch */}
+          <svg
+            viewBox="0 0 375 64"
+            preserveAspectRatio="none"
+            className="absolute inset-0 w-full h-full pointer-events-none"
+            style={{
+              filter: "drop-shadow(0 10px 20px rgba(0, 0, 0, 0.4))",
+              transform: "translateZ(0)",
+            }}
+            aria-hidden="true"
+          >
+            <path d={NOTCH_GLASS_PATH} fill="rgba(0, 0, 0, 0.01)" />
+          </svg>
+
           {/* Real translucent frosted-glass layer clipped to the curved notch shape */}
           <div
             aria-hidden="true"
-            className="absolute inset-0 backdrop-blur-xl backdrop-saturate-150 pointer-events-none"
+            className="absolute inset-0 backdrop-blur-md pointer-events-none"
             style={{
               background:
                 "linear-gradient(to bottom, color-mix(in oklab, var(--surface) 76%, transparent) 0%, color-mix(in oklab, var(--surface) 92%, transparent) 48%, color-mix(in oklab, var(--surface) 65%, var(--background)) 100%)",
@@ -219,6 +228,8 @@ const MobileBottomNav = () => {
               maskSize: "100% 100%",
               WebkitMaskRepeat: "no-repeat",
               maskRepeat: "no-repeat",
+              transform: "translateZ(0)",
+              contain: "paint layout",
             }}
           />
 
@@ -255,7 +266,7 @@ const MobileBottomNav = () => {
                     label: "Story",
                     x: -74,
                     y: -68,
-                    delay: 0.02,
+                    delay: 0.01,
                     icon: <CircleFadingPlus className="size-4.5" strokeWidth={2.2} />,
                     accentClass:
                       "text-[var(--primary)] border-[var(--primary)]/45",
@@ -270,7 +281,7 @@ const MobileBottomNav = () => {
                     label: "New Post",
                     x: 0,
                     y: -104,
-                    delay: 0.06,
+                    delay: 0.025,
                     icon: <PlusSquare className="size-4.5" strokeWidth={2.2} />,
                     accentClass:
                       "bg-grad-btn text-white border-white/30",
@@ -285,7 +296,7 @@ const MobileBottomNav = () => {
                     label: "Pulse",
                     x: 74,
                     y: -68,
-                    delay: 0.1,
+                    delay: 0.04,
                     icon: <Zap className="size-4.5" strokeWidth={2.2} />,
                     accentClass:
                       "text-amber-400 border-amber-400/45",
@@ -305,37 +316,37 @@ const MobileBottomNav = () => {
                       e.stopPropagation();
                       act.onClick();
                     }}
-                    initial={{ opacity: 0, x: 0, y: 0, scale: 0.35 }}
+                    initial={{ opacity: 0, x: 0, y: 0, scale: 0.45 }}
                     animate={{ opacity: 1, x: act.x, y: act.y, scale: 1 }}
-                    exit={{ opacity: 0, x: 0, y: 0, scale: 0.35 }}
+                    exit={{ opacity: 0, x: 0, y: 0, scale: 0.45 }}
                     transition={{
                       type: "spring",
-                      stiffness: 420,
-                      damping: 26,
-                      mass: 0.75,
+                      stiffness: 480,
+                      damping: 32,
+                      mass: 0.7,
                       delay: fabOpen ? act.delay : 0,
                     }}
-                    whileTap={{ scale: 0.88 }}
-                    className="pointer-events-auto absolute top-0 flex flex-col items-center gap-1 cursor-pointer outline-none"
+                    whileTap={{ scale: 0.9 }}
+                    className="pointer-events-auto absolute top-0 flex flex-col items-center gap-1 cursor-pointer outline-none will-change-[transform,opacity]"
                   >
                     <span
-                      className={`relative size-11 rounded-full border backdrop-blur-xl flex items-center justify-center shadow-[0_12px_28px_-8px_rgba(0,0,0,0.52)] ${act.accentClass}`}
+                      className={`relative size-11 rounded-full border flex items-center justify-center shadow-[0_8px_18px_-6px_rgba(0,0,0,0.45)] ${act.accentClass}`}
                       style={
                         act.isPrimary
                           ? undefined
                           : {
                               background:
-                                "color-mix(in oklab, var(--surface) 88%, transparent)",
+                                "color-mix(in oklab, var(--surface) 92%, var(--background))",
                             }
                       }
                     >
                       {act.icon}
                     </span>
                     <span
-                      className="px-2 py-0.5 rounded-full backdrop-blur-md border border-[var(--border)]/80 text-[9.5px] font-semibold text-[var(--foreground)] shadow-sm whitespace-nowrap"
+                      className="px-2 py-0.5 rounded-full border border-[var(--border)]/80 text-[9.5px] font-semibold text-[var(--foreground)] shadow-sm whitespace-nowrap"
                       style={{
                         background:
-                          "color-mix(in oklab, var(--surface) 90%, transparent)",
+                          "color-mix(in oklab, var(--surface) 94%, var(--background))",
                       }}
                     >
                       {act.label}
@@ -469,7 +480,7 @@ const MobileBottomNav = () => {
       {showProfileMenu && (
         <>
           <div
-            className="md:hidden fixed inset-0 z-40 bg-black/20 backdrop-blur-[2px]"
+            className="md:hidden fixed inset-0 z-40 bg-black/30"
             onClick={() => setShowProfileMenu(false)}
           />
 
@@ -478,10 +489,10 @@ const MobileBottomNav = () => {
               md:hidden fixed bottom-[calc(5.2rem+env(safe-area-inset-bottom,0px))] right-3 sm:right-auto sm:left-1/2 sm:translate-x-[6px] z-50
               w-[220px] max-h-[calc(100dvh-7rem)] overflow-y-auto no-scrollbar rounded-[24px]
               border border-[var(--border)]/80
-              backdrop-blur-xl backdrop-saturate-150
-              shadow-[0_24px_64px_-16px_rgba(0,0,0,.3),0_8px_24px_-12px_var(--glow)]
+              backdrop-blur-md
+              shadow-[0_20px_48px_-14px_rgba(0,0,0,.38),0_6px_18px_-10px_var(--glow)]
               origin-bottom-right
-              transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]
+              transition-[opacity,transform] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[transform,opacity]
               ${
                 profileMenuMounted
                   ? "opacity-100 scale-100 translate-y-0"
