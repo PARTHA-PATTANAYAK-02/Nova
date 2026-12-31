@@ -41,6 +41,14 @@ export const getClientIp = (req) => {
   return String(req?.ip || req?.socket?.remoteAddress || "").slice(0, 80);
 };
 
+const getDeviceKey = (s) =>
+  `${s.os || ""}|${s.browser || ""}|${s.deviceType || ""}|${s.ip || ""}`;
+
+/**
+ * Creates a fresh session on login/signup while removing older duplicate rows
+ * from the exact same device + browser + IP for this user so the sessions list
+ * stays clean (1 entry per device).
+ */
 export const createSession = async (userId, req) => {
   const sessionId = crypto.randomUUID();
   const rawUa = String(req?.headers?.["user-agent"] || "").slice(0, 350);
@@ -48,6 +56,15 @@ export const createSession = async (userId, req) => {
   const ip = getClientIp(req);
   const now = new Date();
   const expiresAt = new Date(now.getTime() + SESSION_TTL_MS);
+
+  // Replace previous sessions from the exact same device/browser/IP on re-login
+  await Session.deleteMany({
+    user: userId,
+    os,
+    browser,
+    deviceType,
+    ip,
+  }).catch(() => {});
 
   await Session.create({
     user: userId,
@@ -62,6 +79,36 @@ export const createSession = async (userId, req) => {
   });
 
   return sessionId;
+};
+
+/**
+ * Used when upgrading legacy tokens (no `sid` claim) across parallel requests:
+ * reuses an existing active session for the same device/browser/IP instead of
+ * spawning duplicate sessions per API call.
+ */
+export const getOrCreateSession = async (userId, req) => {
+  const rawUa = String(req?.headers?.["user-agent"] || "").slice(0, 350);
+  const { os, browser, deviceType } = parseUserAgent(rawUa);
+  const ip = getClientIp(req);
+  const now = new Date();
+
+  const existing = await Session.findOne({
+    user: userId,
+    os,
+    browser,
+    deviceType,
+    ip,
+    expiresAt: { $gt: now },
+  })
+    .sort({ lastActiveAt: -1 })
+    .lean();
+
+  if (existing?.sessionId) {
+    touchSession(existing, req);
+    return existing.sessionId;
+  }
+
+  return createSession(userId, req);
 };
 
 export const findActiveSession = async (sessionId, userId) => {
@@ -112,7 +159,36 @@ export const getActiveSessionsForUser = async (userId, currentSessionId) => {
     .sort({ lastActiveAt: -1 })
     .lean();
 
-  return sessions.map((s) => ({
+  // Deduplicate existing stale rows from the same device + browser + IP
+  // (always keeping the current session first, then the most recently active).
+  const seenKeys = new Set();
+  const kept = [];
+  const staleIds = [];
+
+  const currentDoc = currentSessionId
+    ? sessions.find((s) => s.sessionId === currentSessionId)
+    : null;
+  if (currentDoc) {
+    seenKeys.add(getDeviceKey(currentDoc));
+    kept.push(currentDoc);
+  }
+
+  for (const s of sessions) {
+    if (currentDoc && s.sessionId === currentDoc.sessionId) continue;
+    const key = getDeviceKey(s);
+    if (seenKeys.has(key)) {
+      staleIds.push(s._id);
+      continue;
+    }
+    seenKeys.add(key);
+    kept.push(s);
+  }
+
+  if (staleIds.length > 0) {
+    Session.deleteMany({ _id: { $in: staleIds }, user: userId }).catch(() => {});
+  }
+
+  return kept.map((s) => ({
     sessionId: s.sessionId,
     os: s.os,
     browser: s.browser,

@@ -8,8 +8,8 @@ import {
 import { generateAccessToken, generateRefreshToken } from "../utils/token.js";
 import { User } from "../models/user.model.js";
 import {
-  createSession,
   findActiveSession,
+  getOrCreateSession,
   touchSession,
 } from "../utils/session.js";
 
@@ -63,8 +63,9 @@ const isAuthenticated = async (req, res, next) => {
             }
             touchSession(session, req);
           } else {
-            // Seamlessly upgrade legacy tokens (pre-session-tracking) to a tracked DB session
-            sid = await createSession(decodeRefresh.userId, req);
+            // Seamlessly upgrade legacy tokens (pre-session-tracking) without spawning
+            // duplicate sessions when multiple API requests fire in parallel.
+            sid = await getOrCreateSession(decodeRefresh.userId, req);
           }
 
           const newAccessToken = generateAccessToken(decodeRefresh.userId, sid);

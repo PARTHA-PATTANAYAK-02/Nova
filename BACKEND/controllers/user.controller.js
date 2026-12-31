@@ -24,6 +24,7 @@ import {
   createSession,
   findActiveSession,
   getActiveSessionsForUser,
+  getOrCreateSession,
   revokeOtherSessions,
   revokeSessionById,
   touchSession,
@@ -604,10 +605,10 @@ export const getActiveSessions = async (req, res) => {
   try {
     let currentSessionId = req.sessionId || null;
 
-    // If the user is on a legacy token without a sessionId, lazily create one
-    // so their current device always shows accurately in the list.
+    // If the user is on a legacy token without a sessionId, reuse/create one
+    // for this device so their current device shows cleanly without duplicates.
     if (!currentSessionId) {
-      currentSessionId = await createSession(req.id, req);
+      currentSessionId = await getOrCreateSession(req.id, req);
       const newAccessToken = generateAccessToken(req.id, currentSessionId);
       const newRefreshToken = generateRefreshToken(req.id, currentSessionId);
       res.cookie("token", newAccessToken, accessTokenCookieOptions);
