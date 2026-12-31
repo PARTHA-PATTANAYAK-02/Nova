@@ -306,6 +306,20 @@ const LeftSidebar = () => {
       action: () => navigate("/explore"),
     },
     {
+      kind: "chat",
+      icon: MessageCircleIcon,
+      iconRef: chatIconRef,
+      text: "Messages",
+      path: "/chat",
+      action: () => navigate("/chat"),
+    },
+    {
+      type: "notifications",
+      kind: "notif",
+      icon: BellRingIcon,
+      iconRef: bellIconRef,
+    },
+    {
       kind: "reels",
       icon: Film,
       iconRef: null,
@@ -339,20 +353,6 @@ const LeftSidebar = () => {
       path: "/ask",
       isActiveOverride: () => location.pathname.startsWith("/ask"),
       action: () => navigate("/ask"),
-    },
-    {
-      kind: "chat",
-      icon: MessageCircleIcon,
-      iconRef: chatIconRef,
-      text: "Messages",
-      path: "/chat",
-      action: () => navigate("/chat"),
-    },
-    {
-      type: "notifications",
-      kind: "notif",
-      icon: BellRingIcon,
-      iconRef: bellIconRef,
     },
     {
       kind: "saved",
