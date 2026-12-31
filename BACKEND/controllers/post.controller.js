@@ -1282,11 +1282,12 @@ export const generateAICaptionController = async (req, res) => {
 /* ══════════════ AI SMART COMMENT SUGGESTIONS ══════════════ */
 export const generateAICommentsController = async (req, res) => {
   try {
-    const { postId, caption, authorUsername, existingComments } = req.body || {};
+    const { postId, caption, authorUsername, existingComments, excludeComments } = req.body || {};
 
     let postCaption = caption || "";
     let postAuthor = authorUsername || "";
     let commentsSample = Array.isArray(existingComments) ? existingComments : [];
+    const excludeSample = Array.isArray(excludeComments) ? excludeComments.slice(0, 9) : [];
 
     // If postId is passed, enrich with database details
     if (postId) {
@@ -1306,7 +1307,7 @@ export const generateAICommentsController = async (req, res) => {
             commentsSample = recent.map((c) => c.text);
           }
         }
-      } catch (e) {
+      } catch {
         // Continue with whatever info was provided
       }
     }
@@ -1315,6 +1316,7 @@ export const generateAICommentsController = async (req, res) => {
       caption: postCaption,
       authorUsername: postAuthor,
       existingComments: commentsSample,
+      excludeComments: excludeSample,
     });
 
     return res.status(200).json({

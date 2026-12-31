@@ -137,43 +137,129 @@ Instructions:
 
 /**
  * AI Smart Comment Suggestions generator powered by Google Gemini.
+ */
+const FALLBACK_COMMENT_SETS = [
+  [
+    { text: "Love this vibe so much! ✨", vibe: "Appreciative", emoji: "✨" },
+    { text: "This post definitely understood the assignment 🔥", vibe: "Witty", emoji: "🔥" },
+    { text: "Where was this? Looks incredible! 💭", vibe: "Curious", emoji: "💭" },
+  ],
+  [
+    { text: "Such a clean frame, seriously impressive! 🙌", vibe: "Appreciative", emoji: "🙌" },
+    { text: "Save some good aesthetics for the rest of us 😄", vibe: "Witty", emoji: "😄" },
+    { text: "What's the story behind this shot?", vibe: "Curious", emoji: "👀" },
+  ],
+  [
+    { text: "Made my scroll so much better today 💫", vibe: "Appreciative", emoji: "💫" },
+    { text: "Main character energy right here 🎬", vibe: "Witty", emoji: "🎬" },
+    { text: "How did you catch the light like that?", vibe: "Curious", emoji: "✨" },
+  ],
+];
+
+const pickFallbackComments = (excludeComments = []) => {
+  const excluded = new Set(
+    (excludeComments || []).map((c) => String(c || "").trim().toLowerCase()),
+  );
+  const candidate = FALLBACK_COMMENT_SETS.find((set) =>
+    set.every((item) => !excluded.has(item.text.toLowerCase())),
+  );
+  return candidate || FALLBACK_COMMENT_SETS[Math.floor(Math.random() * FALLBACK_COMMENT_SETS.length)];
+};
+
+const extractJsonObject = (raw = "") => {
+  const cleaned = String(raw || "")
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/```\s*$/i, "")
+    .trim();
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    const start = cleaned.indexOf("{");
+    const end = cleaned.lastIndexOf("}");
+    if (start !== -1 && end > start) {
+      return JSON.parse(cleaned.slice(start, end + 1));
+    }
+    throw new Error("Invalid JSON from Gemini");
+  }
+};
+
+const cleanSuggestionText = (value = "") =>
+  String(value || "")
+    .trim()
+    .replace(/^["'“”‘’]+|["'“”‘’]+$/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+const normalizeComments = (rawComments = [], excludeComments = []) => {
+  const excluded = new Set(
+    (excludeComments || []).map((c) => cleanSuggestionText(c).toLowerCase()).filter(Boolean),
+  );
+  const seen = new Set();
+  const normalized = [];
+
+  for (const item of Array.isArray(rawComments) ? rawComments : []) {
+    const text = cleanSuggestionText(typeof item === "string" ? item : item?.text);
+    const key = text.toLowerCase();
+    if (!text || text.length < 3 || text.length > 160) continue;
+    if (seen.has(key) || excluded.has(key)) continue;
+    seen.add(key);
+    normalized.push({
+      text,
+      vibe: String(item?.vibe || "Reply").trim().slice(0, 20) || "Reply",
+      emoji: String(item?.emoji || "✨").trim().slice(0, 4) || "✨",
+    });
+    if (normalized.length === 3) break;
+  }
+
+  return normalized;
+};
+
+/**
  * Generates 3 natural, contextual social comments based on post content.
  */
 export const generateAICommentsWithGemini = async ({
   caption = "",
   authorUsername = "",
   existingComments = [],
+  excludeComments = [],
 }) => {
   const apiKey = process.env.GEMINI_API_KEY;
 
   if (!apiKey || apiKey.trim() === "") {
     return {
-      comments: [
-        { text: "Love this vibe so much! ✨", vibe: "Appreciative", emoji: "✨" },
-        { text: "This post definitely understood the assignment 🔥", vibe: "Witty", emoji: "🔥" },
-        { text: "Where was this? Looks incredible! 💭", vibe: "Curious", emoji: "💭" },
-      ],
+      comments: pickFallbackComments(excludeComments),
       fallback: true,
     };
   }
 
   const genAI = new GoogleGenerativeAI(apiKey);
+  const safeCaption = String(caption || "").trim().slice(0, 500);
+  const safeExisting = (Array.isArray(existingComments) ? existingComments : [])
+    .slice(0, 4)
+    .map((c) => cleanSuggestionText(c).slice(0, 120))
+    .filter(Boolean);
+  const safeExclude = (Array.isArray(excludeComments) ? excludeComments : [])
+    .slice(0, 9)
+    .map((c) => cleanSuggestionText(c).slice(0, 120))
+    .filter(Boolean);
+
   const promptText = `
-You are Nova AI, an expert social assistant helping a user write genuine, cool, natural comments on a social media post.
+You are Nova AI, helping a user write genuine, natural comments on a social media post.
 
 Post Context:
 - Post Author: @${authorUsername || "friend"}
-- Post Caption/Topic: "${caption ? caption.trim() : "A moment shared on Nova"}"
-${existingComments && existingComments.length > 0 ? `- Recent comments on post: ${existingComments.slice(0, 3).map((c) => `"${c}"`).join(", ")}` : ""}
+- Post Caption/Topic: "${safeCaption || "A moment shared on Nova"}"
+${safeExisting.length > 0 ? `- Recent comments on post: ${safeExisting.map((c) => `"${c}"`).join(", ")}` : ""}
+${safeExclude.length > 0 ? `- Do NOT repeat or paraphrase these previous suggestions: ${safeExclude.map((c) => `"${c}"`).join(", ")}` : ""}
 
 Instructions:
-1. Generate exactly 3 distinct, authentic comment options that sound like a real person on Instagram/Nova (NOT robotic or corporate).
+1. Generate exactly 3 distinct, natural comment options that sound like a real person on Instagram/Nova (NOT robotic or corporate).
 2. The 3 options must have different vibes:
-   - Option 1 (Appreciative): Supportive, hype, or warm with fitting emojis.
+   - Option 1 (Appreciative): Supportive, warm, or hype with fitting emoji.
    - Option 2 (Witty): Fun, playful, clever, or relatable one-liner.
-   - Option 3 (Curious): Asks a natural question or points out an interesting detail to spark a conversation.
-3. Keep each comment concise (4 to 12 words max). Avoid generic repetitive clichés like "great photo".
-4. Return strict valid JSON with the format:
+   - Option 3 (Curious): Asks a natural question or notices a specific detail.
+3. Keep each comment concise (4 to 14 words). No wrapping quotation marks inside "text".
+4. Return STRICT valid JSON only:
 {
   "comments": [
     { "text": "...", "vibe": "Appreciative", "emoji": "✨" },
@@ -183,17 +269,15 @@ Instructions:
 }
 `.trim();
 
-  let lastError = null;
-
   for (const modelName of GEMINI_MODELS) {
     try {
       const model = genAI.getGenerativeModel({
         model: modelName,
         generationConfig: {
           responseMimeType: "application/json",
-          temperature: 0.9,
+          temperature: safeExclude.length > 0 ? 1.0 : 0.85,
           topP: 0.95,
-          maxOutputTokens: 250,
+          maxOutputTokens: 512,
         },
       });
 
@@ -202,31 +286,34 @@ Instructions:
 
       if (!responseText) throw new Error("Empty response from Gemini");
 
-      const parsed = JSON.parse(responseText);
-      if (Array.isArray(parsed.comments) && parsed.comments.length > 0) {
+      const parsed = extractJsonObject(responseText);
+      const cleaned = normalizeComments(parsed?.comments, safeExclude);
+
+      if (cleaned.length > 0) {
+        // Top up gently if Gemini returned fewer than 3 unique valid items
+        if (cleaned.length < 3) {
+          const extras = pickFallbackComments([...safeExclude, ...cleaned.map((c) => c.text)]);
+          for (const extra of extras) {
+            if (!cleaned.some((c) => c.text.toLowerCase() === extra.text.toLowerCase())) {
+              cleaned.push(extra);
+            }
+            if (cleaned.length === 3) break;
+          }
+        }
         return {
-          comments: parsed.comments.slice(0, 3).map((item) => ({
-            text: (item.text || "").trim(),
-            vibe: item.vibe || "General",
-            emoji: item.emoji || "✨",
-          })),
+          comments: cleaned,
           provider: "gemini",
           model: modelName,
+          fallback: false,
         };
       }
-    } catch (err) {
-      lastError = err;
+    } catch {
       continue;
     }
   }
 
-  // Graceful fallback if AI call fails
   return {
-    comments: [
-      { text: "Love this aesthetic so much! ✨", vibe: "Appreciative", emoji: "✨" },
-      { text: "This post definitely understood the assignment 🔥", vibe: "Witty", emoji: "🔥" },
-      { text: "Where was this? Looks incredible! 💭", vibe: "Curious", emoji: "💭" },
-    ],
+    comments: pickFallbackComments(safeExclude),
     fallback: true,
   };
 };
