@@ -388,7 +388,7 @@ const ShareDialog = ({ open, onOpenChange, post }) => {
       <DialogContent
         showCloseButton={false}
         style={viewportMaxH ? { maxHeight: `${viewportMaxH}px` } : undefined}
-        className="max-w-[440px] p-0 !gap-0 !flex flex-col max-h-[min(86dvh,640px)] overflow-hidden rounded-3xl border border-[var(--border)]/70 bg-[var(--surface)]/95 backdrop-blur-2xl shadow-2xl !z-[60]"
+        className="max-w-[440px] p-0 !gap-0 !flex flex-col max-h-[min(86dvh,640px)] overflow-hidden rounded-3xl border border-[var(--border)]/70 bg-[var(--surface)]/95 backdrop-blur-xl shadow-2xl !z-[60]"
       >
         {!isCustomizingStory ? (
           /* ══════════════ STANDARD SHARE VIEW ══════════════ */

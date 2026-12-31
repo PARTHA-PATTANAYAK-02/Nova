@@ -348,7 +348,7 @@ const PostDetailPage = () => {
         <div className="absolute -bottom-32 -right-32 size-96 rounded-full bg-pink-600/20 blur-[120px] pointer-events-none" />
 
         {/* Floating Gateway Card */}
-        <div className="relative z-10 w-full max-w-[420px] rounded-3xl bg-zinc-950/85 border border-white/15 backdrop-blur-2xl p-6 sm:p-8 shadow-2xl text-center animate-in zoom-in-95 fade-in duration-300">
+        <div className="relative z-10 w-full max-w-[420px] rounded-3xl bg-zinc-950/85 border border-white/15 backdrop-blur-xl p-6 sm:p-8 shadow-2xl text-center animate-in zoom-in-95 fade-in duration-300">
           {/* Nova Logo with glowing ring */}
           <div className="mx-auto mb-5 size-16 rounded-2xl p-[2px] bg-gradient-to-tr from-purple-500 via-pink-500 to-amber-500 shadow-[0_0_25px_rgba(236,72,153,0.35)]">
             <div className="size-full rounded-[14px] bg-zinc-950 flex items-center justify-center">

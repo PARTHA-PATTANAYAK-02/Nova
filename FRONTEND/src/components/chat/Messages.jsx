@@ -786,7 +786,7 @@ const WhatsAppMessagePopover = ({
         {/* Futuristic Glass Reaction Pill (Popular Emojis + More) */}
         <div
           onClick={(e) => e.stopPropagation()}
-          className="pointer-events-auto flex items-center gap-1 sm:gap-1.5 bg-[#0e101a]/95 backdrop-blur-3xl border border-white/20 rounded-full px-2 sm:px-2.5 py-1.5 shadow-[0_20px_50px_rgba(0,0,0,0.85),inset_0_1px_1px_rgba(255,255,255,0.25),0_0_25px_rgba(139,92,246,0.25)] ring-1 ring-white/10 max-w-full box-border"
+          className="pointer-events-auto flex items-center gap-1 sm:gap-1.5 bg-[var(--surface)]/95 backdrop-blur-xl border border-[var(--border)] rounded-full px-2 sm:px-2.5 py-1.5 shadow-[0_18px_40px_rgba(0,0,0,0.45),0_0_20px_rgba(139,92,246,0.18)] ring-1 ring-[var(--border)]/50 max-w-full box-border"
         >
           {POPULAR_EMOJIS.map((emoji) => (
             <button
@@ -809,7 +809,7 @@ const WhatsAppMessagePopover = ({
               onClose();
               onOpenPicker?.();
             }}
-            className="size-7 sm:size-7.5 rounded-full flex items-center justify-center text-white/60 hover:text-white hover:bg-white/15 transition-all cursor-pointer shrink-0 ml-0.5"
+            className="size-7 sm:size-7.5 rounded-full flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-2)] transition-all cursor-pointer shrink-0 ml-0.5"
             title="More emojis"
           >
             <Plus className="size-3.5 sm:size-4" strokeWidth={2.4} />
@@ -819,7 +819,7 @@ const WhatsAppMessagePopover = ({
         {/* Futuristic Glass Context Menu Card */}
         <div
           onClick={(e) => e.stopPropagation()}
-          className="pointer-events-auto w-48 sm:w-52 bg-[#0e101a]/95 backdrop-blur-3xl border border-white/20 rounded-2xl p-1.5 shadow-[0_25px_60px_rgba(0,0,0,0.9),inset_0_1px_1px_rgba(255,255,255,0.2),0_0_30px_rgba(59,130,246,0.18)] ring-1 ring-white/10 flex flex-col gap-0.5"
+          className="pointer-events-auto w-48 sm:w-52 bg-[var(--surface)]/95 backdrop-blur-xl border border-[var(--border)] rounded-2xl p-1.5 shadow-[0_22px_50px_rgba(0,0,0,0.5),0_0_24px_rgba(59,130,246,0.14)] ring-1 ring-[var(--border)]/50 flex flex-col gap-0.5"
         >
           {/* Reply */}
           <button
@@ -829,7 +829,7 @@ const WhatsAppMessagePopover = ({
               onReply(message);
               onClose();
             }}
-            className="flex items-center gap-2.5 w-full px-2.5 py-1.5 rounded-xl text-xs sm:text-[13px] font-semibold text-white/90 hover:bg-white/10 hover:text-white active:bg-white/20 transition-all text-left cursor-pointer group/btn"
+            className="flex items-center gap-2.5 w-full px-2.5 py-1.5 rounded-xl text-xs sm:text-[13px] font-semibold text-[var(--foreground)]/90 hover:bg-[var(--surface-2)] hover:text-[var(--foreground)] active:bg-[var(--surface-2)]/80 transition-all text-left cursor-pointer group/btn"
           >
             <div className="size-6 sm:size-6.5 rounded-lg bg-[var(--primary)]/20 text-[var(--primary)] ring-1 ring-[var(--primary)]/30 flex items-center justify-center shrink-0 group-hover/btn:scale-110 transition-transform">
               <MessageSquareReply className="size-3.5" />
@@ -845,13 +845,13 @@ const WhatsAppMessagePopover = ({
               onClose();
               onToggleStar?.(message);
             }}
-            className="flex items-center gap-2.5 w-full px-2.5 py-1.5 rounded-xl text-xs sm:text-[13px] font-semibold text-white/90 hover:bg-white/10 hover:text-white active:bg-white/20 transition-all text-left cursor-pointer group/btn"
+            className="flex items-center gap-2.5 w-full px-2.5 py-1.5 rounded-xl text-xs sm:text-[13px] font-semibold text-[var(--foreground)]/90 hover:bg-[var(--surface-2)] hover:text-[var(--foreground)] active:bg-[var(--surface-2)]/80 transition-all text-left cursor-pointer group/btn"
           >
             <div
               className={`size-6 sm:size-6.5 rounded-lg ${
                 isStarred
-                  ? "bg-amber-400/20 text-amber-400 ring-1 ring-amber-400/40"
-                  : "bg-amber-500/20 text-amber-400 ring-1 ring-amber-500/30"
+                  ? "bg-amber-400/20 text-amber-500 dark:text-amber-400 ring-1 ring-amber-400/40"
+                  : "bg-amber-500/20 text-amber-500 dark:text-amber-400 ring-1 ring-amber-500/30"
               } flex items-center justify-center shrink-0 group-hover/btn:scale-110 transition-transform`}
             >
               <Star className={`size-3.5 ${isStarred ? "fill-amber-400" : ""}`} />
@@ -867,13 +867,13 @@ const WhatsAppMessagePopover = ({
               onClose();
               onTogglePin?.(message);
             }}
-            className="flex items-center gap-2.5 w-full px-2.5 py-1.5 rounded-xl text-xs sm:text-[13px] font-semibold text-white/90 hover:bg-white/10 hover:text-white active:bg-white/20 transition-all text-left cursor-pointer group/btn"
+            className="flex items-center gap-2.5 w-full px-2.5 py-1.5 rounded-xl text-xs sm:text-[13px] font-semibold text-[var(--foreground)]/90 hover:bg-[var(--surface-2)] hover:text-[var(--foreground)] active:bg-[var(--surface-2)]/80 transition-all text-left cursor-pointer group/btn"
           >
             <div
               className={`size-6 sm:size-6.5 rounded-lg ${
                 isPinned
-                  ? "bg-violet-500/25 text-violet-300 ring-1 ring-violet-500/40"
-                  : "bg-violet-500/20 text-violet-400 ring-1 ring-violet-500/30"
+                  ? "bg-violet-500/25 text-violet-600 dark:text-violet-300 ring-1 ring-violet-500/40"
+                  : "bg-violet-500/20 text-violet-500 dark:text-violet-400 ring-1 ring-violet-500/30"
               } flex items-center justify-center shrink-0 group-hover/btn:scale-110 transition-transform`}
             >
               {isPinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
@@ -889,9 +889,9 @@ const WhatsAppMessagePopover = ({
               onClose();
               onForward?.(message);
             }}
-            className="flex items-center gap-2.5 w-full px-2.5 py-1.5 rounded-xl text-xs sm:text-[13px] font-semibold text-white/90 hover:bg-white/10 hover:text-white active:bg-white/20 transition-all text-left cursor-pointer group/btn"
+            className="flex items-center gap-2.5 w-full px-2.5 py-1.5 rounded-xl text-xs sm:text-[13px] font-semibold text-[var(--foreground)]/90 hover:bg-[var(--surface-2)] hover:text-[var(--foreground)] active:bg-[var(--surface-2)]/80 transition-all text-left cursor-pointer group/btn"
           >
-            <div className="size-6 sm:size-6.5 rounded-lg bg-sky-500/20 text-sky-400 ring-1 ring-sky-500/30 flex items-center justify-center shrink-0 group-hover/btn:scale-110 transition-transform">
+            <div className="size-6 sm:size-6.5 rounded-lg bg-sky-500/20 text-sky-500 dark:text-sky-400 ring-1 ring-sky-500/30 flex items-center justify-center shrink-0 group-hover/btn:scale-110 transition-transform">
               <Forward className="size-3.5" />
             </div>
             <span>Forward</span>
@@ -902,9 +902,9 @@ const WhatsAppMessagePopover = ({
             <button
               type="button"
               onClick={handleCopy}
-              className="flex items-center gap-2.5 w-full px-2.5 py-1.5 rounded-xl text-xs sm:text-[13px] font-semibold text-white/90 hover:bg-white/10 hover:text-white active:bg-white/20 transition-all text-left cursor-pointer group/btn"
+              className="flex items-center gap-2.5 w-full px-2.5 py-1.5 rounded-xl text-xs sm:text-[13px] font-semibold text-[var(--foreground)]/90 hover:bg-[var(--surface-2)] hover:text-[var(--foreground)] active:bg-[var(--surface-2)]/80 transition-all text-left cursor-pointer group/btn"
             >
-              <div className="size-6 sm:size-6.5 rounded-lg bg-emerald-500/20 text-emerald-400 ring-1 ring-emerald-500/30 flex items-center justify-center shrink-0 group-hover/btn:scale-110 transition-transform">
+              <div className="size-6 sm:size-6.5 rounded-lg bg-emerald-500/20 text-emerald-500 dark:text-emerald-400 ring-1 ring-emerald-500/30 flex items-center justify-center shrink-0 group-hover/btn:scale-110 transition-transform">
                 <Copy className="size-3.5" />
               </div>
               <span>Copy Text</span>
@@ -920,9 +920,9 @@ const WhatsAppMessagePopover = ({
                 onViewMedia();
                 onClose();
               }}
-              className="flex items-center gap-2.5 w-full px-2.5 py-1.5 rounded-xl text-xs sm:text-[13px] font-semibold text-white/90 hover:bg-white/10 hover:text-white active:bg-white/20 transition-all text-left cursor-pointer group/btn"
+              className="flex items-center gap-2.5 w-full px-2.5 py-1.5 rounded-xl text-xs sm:text-[13px] font-semibold text-[var(--foreground)]/90 hover:bg-[var(--surface-2)] hover:text-[var(--foreground)] active:bg-[var(--surface-2)]/80 transition-all text-left cursor-pointer group/btn"
             >
-              <div className="size-6 sm:size-6.5 rounded-lg bg-cyan-500/20 text-cyan-400 ring-1 ring-cyan-500/30 flex items-center justify-center shrink-0 group-hover/btn:scale-110 transition-transform">
+              <div className="size-6 sm:size-6.5 rounded-lg bg-cyan-500/20 text-cyan-500 dark:text-cyan-400 ring-1 ring-cyan-500/30 flex items-center justify-center shrink-0 group-hover/btn:scale-110 transition-transform">
                 <Maximize2 className="size-3.5" />
               </div>
               <span>View Media</span>
@@ -937,15 +937,15 @@ const WhatsAppMessagePopover = ({
               onClose();
               onToggleSelect?.(message._id);
             }}
-            className="flex items-center gap-2.5 w-full px-2.5 py-1.5 rounded-xl text-xs sm:text-[13px] font-semibold text-white/90 hover:bg-white/10 hover:text-white active:bg-white/20 transition-all text-left cursor-pointer group/btn"
+            className="flex items-center gap-2.5 w-full px-2.5 py-1.5 rounded-xl text-xs sm:text-[13px] font-semibold text-[var(--foreground)]/90 hover:bg-[var(--surface-2)] hover:text-[var(--foreground)] active:bg-[var(--surface-2)]/80 transition-all text-left cursor-pointer group/btn"
           >
-            <div className="size-6 sm:size-6.5 rounded-lg bg-indigo-500/20 text-indigo-400 ring-1 ring-indigo-500/30 flex items-center justify-center shrink-0 group-hover/btn:scale-110 transition-transform">
+            <div className="size-6 sm:size-6.5 rounded-lg bg-indigo-500/20 text-indigo-500 dark:text-indigo-400 ring-1 ring-indigo-500/30 flex items-center justify-center shrink-0 group-hover/btn:scale-110 transition-transform">
               <CheckSquare className="size-3.5" />
             </div>
             <span>Select</span>
           </button>
 
-          <div className="my-0.5 h-px bg-white/10" />
+          <div className="my-0.5 h-px bg-[var(--border)]" />
 
           {/* Delete Message */}
           <button
@@ -955,9 +955,9 @@ const WhatsAppMessagePopover = ({
               onClose();
               onDelete(message);
             }}
-            className="flex items-center gap-2.5 w-full px-2.5 py-1.5 rounded-xl text-xs sm:text-[13px] font-semibold text-red-400 hover:bg-red-500/20 hover:text-red-300 active:bg-red-500/30 transition-all text-left cursor-pointer group/btn"
+            className="flex items-center gap-2.5 w-full px-2.5 py-1.5 rounded-xl text-xs sm:text-[13px] font-semibold text-red-500 dark:text-red-400 hover:bg-red-500/15 hover:text-red-600 dark:hover:text-red-300 active:bg-red-500/25 transition-all text-left cursor-pointer group/btn"
           >
-            <div className="size-6 sm:size-6.5 rounded-lg bg-rose-500/20 text-rose-400 ring-1 ring-rose-500/30 flex items-center justify-center shrink-0 group-hover/btn:scale-110 transition-transform">
+            <div className="size-6 sm:size-6.5 rounded-lg bg-rose-500/20 text-rose-500 dark:text-rose-400 ring-1 ring-rose-500/30 flex items-center justify-center shrink-0 group-hover/btn:scale-110 transition-transform">
               <Trash2 className="size-3.5" />
             </div>
             <span>Delete</span>
@@ -2455,21 +2455,21 @@ const Messages = ({
           </div>
 
           <div
-            className="max-w-4xl max-h-[85vh] flex flex-col items-center justify-center"
+            className="max-w-4xl max-h-[85dvh] flex flex-col items-center justify-center"
             onClick={(e) => e.stopPropagation()}
           >
             {lightboxMedia.type === "image" ? (
               <img
                 src={lightboxMedia.url}
                 alt="Full size media"
-                className="max-h-[80vh] max-w-full rounded-2xl object-contain shadow-2xl"
+                className="max-h-[80dvh] max-w-full rounded-2xl object-contain shadow-2xl"
               />
             ) : (
               <video
                 src={lightboxMedia.url}
                 controls
                 autoPlay
-                className="max-h-[80vh] max-w-full rounded-2xl object-contain shadow-2xl"
+                className="max-h-[80dvh] max-w-full rounded-2xl object-contain shadow-2xl"
               />
             )}
             {lightboxMedia.caption && (

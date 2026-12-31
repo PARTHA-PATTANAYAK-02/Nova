@@ -10519,12 +10519,12 @@ body:has(.nv-split),
   );
   background-size: 26px 26px;
   -webkit-mask-image: radial-gradient(
-    ellipse 55% 55% at 50% 50%,
+    ellipse 55% 55% at 50% 48%,
     #000 30%,
     transparent 90%
   );
   mask-image: radial-gradient(
-    ellipse 55% 55% at 50% 50%,
+    ellipse 55% 55% at 50% 48%,
     #000 30%,
     transparent 90%
   );

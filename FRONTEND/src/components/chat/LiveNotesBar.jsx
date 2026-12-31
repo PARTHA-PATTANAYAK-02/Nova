@@ -8,7 +8,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { apiUrl } from "@/lib/api";
 import { getDisplayName } from "@/lib/utils";
 import { getSocketInstance } from "@/redux/socketSlice";
-import { useBackButtonClose } from "@/hooks/useBackButtonClose";
+import { useBackButtonClose, useBodyScrollLock } from "@/hooks/useBackButtonClose";
 
 const QUICK_EMOJIS = ["☕", "🎧", "✨", "💻", "🔥", "😴", "😊", "🚀"];
 const QUICK_IDEAS = ["Coding late", "Listening to music", "Anyone free?"];
@@ -38,6 +38,7 @@ const LiveNotesBar = ({ user, onOpenChat }) => {
 
   useBackButtonClose(composerOpen, () => setComposerOpen(false));
   useBackButtonClose(Boolean(viewingNote), () => setViewingNote(null));
+  useBodyScrollLock(Boolean(composerOpen || viewingNote));
 
   const userId = user?._id?.toString();
 

@@ -254,7 +254,7 @@ const PostLightboxModal = ({
       role="dialog"
       aria-modal="true"
       aria-label="Fullscreen photo view"
-      className="fixed inset-0 z-[120] bg-black/95 backdrop-blur-2xl flex flex-col justify-between animate-in fade-in duration-200 select-none"
+      className="fixed inset-0 z-[120] bg-black/95 backdrop-blur-xl flex flex-col justify-between animate-in fade-in duration-200 select-none"
       onClick={onClose}
     >
       {/* ── TOP HEADER BAR ── */}
@@ -431,7 +431,7 @@ const PostLightboxModal = ({
           onClick={(e) => e.stopPropagation()}
         >
           {isVideo ? (
-            <div className="relative max-w-[94vw] max-h-[62vh] sm:max-h-[68vh] md:max-h-[72vh] flex items-center justify-center rounded-2xl overflow-hidden shadow-2xl border border-white/10 bg-black select-none">
+            <div className="relative max-w-[94vw] max-h-[62dvh] sm:max-h-[68dvh] md:max-h-[72dvh] flex items-center justify-center rounded-2xl overflow-hidden shadow-2xl border border-white/10 bg-black select-none">
               <video
                 key={activeUrl}
                 ref={lightboxVideoRef}
@@ -439,7 +439,7 @@ const PostLightboxModal = ({
                 playsInline
                 muted={videoMuted}
                 autoPlay
-                className="max-w-full max-h-[62vh] sm:max-h-[68vh] md:max-h-[72vh] object-contain cursor-pointer"
+                className="max-w-full max-h-[62dvh] sm:max-h-[68dvh] md:max-h-[72dvh] object-contain cursor-pointer"
                 onLoadedMetadata={(e) => setVideoDuration(e.currentTarget.duration || 0)}
                 onTimeUpdate={(e) => setVideoTime(e.currentTarget.currentTime || 0)}
                 onPlay={() => setVideoPlaying(true)}
@@ -520,7 +520,7 @@ const PostLightboxModal = ({
                 transform: `scale(${scale}) translate(${pan.x / scale}px, ${pan.y / scale}px)`,
                 transition: scale === 1 ? "transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1)" : "none",
               }}
-              className="max-w-[96vw] max-h-[64vh] sm:max-h-[68vh] md:max-h-[72vh] rounded-2xl shadow-[0_20px_60px_-15px_rgba(0,0,0,0.8)] object-contain border border-white/10 select-none will-change-transform"
+              className="max-w-[96vw] max-h-[64dvh] sm:max-h-[68dvh] md:max-h-[72dvh] rounded-2xl shadow-[0_20px_60px_-15px_rgba(0,0,0,0.8)] object-contain border border-white/10 select-none will-change-transform"
             />
           )}
 

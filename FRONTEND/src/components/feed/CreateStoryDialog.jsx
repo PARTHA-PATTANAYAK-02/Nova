@@ -514,7 +514,7 @@ const CreateStoryDialog = ({ open, onOpenChange, onCreated }) => {
           w-[calc(100vw-20px)] sm:w-[calc(100vw-32px)] max-w-[460px]
           max-h-[calc(100dvh-20px)] sm:max-h-[calc(100dvh-40px)]
           overflow-hidden p-0 rounded-[28px]
-          bg-[var(--surface)]/95 backdrop-blur-2xl
+          bg-[var(--surface)]/95 backdrop-blur-xl
           border border-[var(--border)]
           shadow-[0_32px_80px_-24px_rgba(0,0,0,.45),0_8px_24px_-12px_var(--glow)]
           animate-in fade-in zoom-in-95 duration-200
@@ -1020,7 +1020,7 @@ const CreateStoryDialog = ({ open, onOpenChange, onCreated }) => {
             onClick={() => setShowStickerModal(false)}
           >
             <div
-              className="flex flex-col max-h-[85%] rounded-t-[28px] border-t border-[var(--border)] bg-[var(--surface)] p-4 text-[var(--foreground)] shadow-2xl backdrop-blur-2xl animate-in slide-in-from-bottom duration-300"
+              className="flex flex-col max-h-[85%] rounded-t-[28px] border-t border-[var(--border)] bg-[var(--surface)] p-4 text-[var(--foreground)] shadow-2xl backdrop-blur-xl animate-in slide-in-from-bottom duration-300"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="mx-auto h-1 w-10 rounded-full bg-[var(--muted-foreground)]/30 mb-3" />

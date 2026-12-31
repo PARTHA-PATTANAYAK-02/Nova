@@ -2,7 +2,7 @@ import React, { useEffect, useState, useRef, useCallback, useMemo } from "react"
 import { useDispatch, useSelector } from "react-redux";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { setSelectedUser, updateUserLastSeen, updateFollowing } from "@/redux/authSlice";
-import { useBackButtonClose } from "@/hooks/useBackButtonClose";
+import { useBackButtonClose, useBodyScrollLock } from "@/hooks/useBackButtonClose";
 import MentionAutocomplete, { useMentionAutocomplete } from "@/components/common/MentionAutocomplete";
 import NovaAiPanel, { NovaAiOrb } from "@/components/chat/NovaAiPanel";
 import LiveNotesBar from "@/components/chat/LiveNotesBar";
@@ -1198,6 +1198,7 @@ const ChatPage = () => {
     Boolean(selectedMediaFile && mediaPreviewUrl),
     cancelMediaModal,
   );
+  useBodyScrollLock(Boolean(selectedMediaFile && mediaPreviewUrl));
 
   // Load saved per-chat drafts whenever logged-in user changes
   useEffect(() => {
@@ -2302,7 +2303,7 @@ const ChatPage = () => {
                       side="bottom"
                       align="end"
                       sideOffset={8}
-                      className="w-56 p-1.5 rounded-2xl bg-[var(--surface)]/95 backdrop-blur-2xl border border-[var(--border)] shadow-2xl shadow-black/50 z-50 flex flex-col gap-0.5"
+                      className="w-56 p-1.5 rounded-2xl bg-[var(--surface)]/95 backdrop-blur-xl border border-[var(--border)] shadow-2xl shadow-black/50 z-50 flex flex-col gap-0.5"
                     >
                       <button
                         type="button"
@@ -2765,31 +2766,51 @@ const ChatPage = () => {
           </div>
 
           {/* ═══ Media Attachment Preview Modal ═══ */}
-          {selectedMediaFile && mediaPreviewUrl && (
-            <div
-              className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/85 backdrop-blur-md p-4 animate-in fade-in duration-150 select-none"
-              onClick={cancelMediaModal}
-            >
-              <div
-                className="w-full max-w-lg rounded-2xl bg-[#18181b] border border-white/10 p-5 shadow-2xl space-y-4 animate-in zoom-in-95 duration-150 flex flex-col max-h-[90vh]"
-                onClick={(e) => e.stopPropagation()}
+          <AnimatePresence>
+            {selectedMediaFile && mediaPreviewUrl && (
+              <motion.div
+                key="chat-media-modal-bg"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.16, ease: "easeOut" }}
+                className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/85 backdrop-blur-md p-4 select-none"
+                onClick={cancelMediaModal}
               >
-                <div className="flex items-center justify-between pb-2 border-b border-white/10">
-                  <div className="flex items-center gap-2 text-sm font-semibold text-white">
+                <motion.div
+                  key="chat-media-modal-card"
+                  initial={{ opacity: 0, scale: 0.94, y: 14 }}
+                  animate={{
+                    opacity: 1,
+                    scale: 1,
+                    y: 0,
+                    transition: { type: "spring", stiffness: 400, damping: 30, mass: 0.8 },
+                  }}
+                  exit={{
+                    opacity: 0,
+                    scale: 0.95,
+                    y: 10,
+                    transition: { duration: 0.14, ease: [0.4, 0, 1, 1] },
+                  }}
+                  className="w-full max-w-lg rounded-3xl bg-[var(--surface)] border border-[var(--border)] text-[var(--foreground)] p-5 shadow-2xl space-y-4 flex flex-col max-h-[90dvh] will-change-transform"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                <div className="flex items-center justify-between pb-2 border-b border-[var(--border)]">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-[var(--foreground)]">
                     <ImageIcon className="size-4 text-[var(--primary)]" />
                     <span>Send {mediaType === "video" ? "Video" : "Photo"}</span>
                   </div>
                   <button
                     type="button"
                     onClick={cancelMediaModal}
-                    className="p-1 rounded-full text-white/60 hover:text-white hover:bg-white/10 transition-colors"
+                    className="p-1 rounded-full text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-2)] transition-colors"
                   >
                     <X className="size-4" />
                   </button>
                 </div>
 
                 {/* Media Preview Box */}
-                <div className="relative rounded-xl overflow-hidden bg-black/60 flex items-center justify-center max-h-80 border border-white/10">
+                <div className="relative rounded-xl overflow-hidden bg-black/60 flex items-center justify-center max-h-80 border border-[var(--border)]">
                   {mediaType === "video" ? (
                     <video
                       src={mediaPreviewUrl}
@@ -2806,7 +2827,7 @@ const ChatPage = () => {
                 </div>
 
                 {/* Caption Input */}
-                <div className="flex items-center gap-2 bg-white/5 border border-white/10 rounded-xl px-3 py-2">
+                <div className="flex items-center gap-2 bg-[var(--surface-2)] border border-[var(--border)] rounded-xl px-3 py-2">
                   <input
                     type="text"
                     value={mediaCaption}
@@ -2818,7 +2839,7 @@ const ChatPage = () => {
                         sendMediaMessage();
                       }
                     }}
-                    className="flex-1 bg-transparent text-sm text-white placeholder-white/40 focus:outline-none"
+                    className="flex-1 bg-transparent text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none"
                   />
                 </div>
 
@@ -2828,7 +2849,7 @@ const ChatPage = () => {
                     type="button"
                     onClick={cancelMediaModal}
                     disabled={uploadingMedia}
-                    className="px-4 py-2 rounded-xl text-xs font-semibold text-white/70 hover:text-white hover:bg-white/10 transition-colors"
+                    className="px-4 py-2 rounded-xl text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-2)] transition-colors"
                   >
                     Cancel
                   </button>
@@ -2851,9 +2872,10 @@ const ChatPage = () => {
                     )}
                   </button>
                 </div>
-              </div>
-            </div>
-          )}
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </section>
       ) : (
         <motion.section
@@ -3106,7 +3128,7 @@ const ChatPage = () => {
 
       {/* ═══ Starred Messages Dialog ═══ */}
       <Dialog open={starredModalOpen} onOpenChange={setStarredModalOpen}>
-        <DialogContent className="max-w-md bg-[var(--surface)] border-[var(--border)] text-[var(--foreground)] p-5 sm:p-6 rounded-3xl shadow-2xl shadow-black/80 max-h-[85vh] flex flex-col">
+        <DialogContent className="max-w-md bg-[var(--surface)] border-[var(--border)] text-[var(--foreground)] p-5 sm:p-6 rounded-3xl shadow-2xl shadow-black/80 max-h-[85dvh] flex flex-col">
           <DialogHeader className="shrink-0">
             <div className="flex items-center gap-3">
               <div className="size-10 rounded-2xl bg-amber-500/20 text-amber-400 ring-1 ring-amber-500/30 flex items-center justify-center shrink-0">
@@ -3200,7 +3222,7 @@ const ChatPage = () => {
 
       {/* ═══ Forward Messages Dialog ═══ */}
       <Dialog open={forwardModalOpen} onOpenChange={setForwardModalOpen}>
-        <DialogContent className="max-w-md bg-[var(--surface)] border-[var(--border)] text-[var(--foreground)] p-5 sm:p-6 rounded-3xl shadow-2xl shadow-black/80 max-h-[85vh] flex flex-col">
+        <DialogContent className="max-w-md bg-[var(--surface)] border-[var(--border)] text-[var(--foreground)] p-5 sm:p-6 rounded-3xl shadow-2xl shadow-black/80 max-h-[85dvh] flex flex-col">
           <DialogHeader className="shrink-0">
             <div className="flex items-center gap-3">
               <div className="size-10 rounded-2xl bg-sky-500/20 text-sky-400 ring-1 ring-sky-500/30 flex items-center justify-center shrink-0">

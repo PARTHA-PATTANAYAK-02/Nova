@@ -145,7 +145,7 @@ const CreateGroupModal = ({ open, onOpenChange, contacts = [], onGroupCreated })
           </div>
         </DialogHeader>
 
-        <form onSubmit={handleCreateGroup} className="flex flex-col max-h-[75vh]">
+        <form onSubmit={handleCreateGroup} className="flex flex-col max-h-[75dvh]">
           {/* Group Photo & Name Inputs */}
           <div className="px-5 py-4 flex items-center gap-4 bg-[var(--surface-2)]/30 border-b border-[var(--border)]/50">
             {/* Avatar upload */}

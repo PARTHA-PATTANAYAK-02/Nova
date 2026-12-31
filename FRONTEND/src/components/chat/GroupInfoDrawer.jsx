@@ -283,7 +283,7 @@ const GroupInfoDrawer = ({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-md p-0 overflow-hidden bg-[var(--surface)] border border-[var(--border)] shadow-2xl rounded-2xl max-h-[85vh] flex flex-col">
+        <DialogContent className="max-w-md p-0 overflow-hidden bg-[var(--surface)] border border-[var(--border)] shadow-2xl rounded-2xl max-h-[85dvh] flex flex-col">
           <DialogHeader className="px-5 pt-4 pb-3 border-b border-[var(--border)]/70 shrink-0">
             <DialogTitle className="text-sm font-semibold text-[var(--foreground)]">
               Group Info

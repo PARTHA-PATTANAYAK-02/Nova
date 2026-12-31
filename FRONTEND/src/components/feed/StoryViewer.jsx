@@ -555,7 +555,7 @@ const StoryViewer = ({
 
             {/* The Reshared Post Card */}
             <div
-              className="relative z-20 w-[90%] max-w-[340px] rounded-2xl bg-[#141522]/95 border border-white/15 backdrop-blur-2xl shadow-2xl overflow-hidden transition-all pointer-events-auto select-none"
+              className="relative z-20 w-[90%] max-w-[340px] rounded-2xl bg-[#141522]/95 border border-white/15 backdrop-blur-xl shadow-2xl overflow-hidden transition-all pointer-events-auto select-none"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Header: Author Info */}
@@ -1059,7 +1059,7 @@ const StoryViewer = ({
             }}
           >
             <div
-              className="flex flex-col max-h-[75%] w-full rounded-t-[28px] border-t border-white/15 bg-black/90 p-4 text-white shadow-2xl backdrop-blur-2xl animate-in slide-in-from-bottom duration-300 space-y-3"
+              className="flex flex-col max-h-[75%] w-full rounded-t-[28px] border-t border-white/15 bg-black/90 p-4 text-white shadow-2xl backdrop-blur-xl animate-in slide-in-from-bottom duration-300 space-y-3"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="mx-auto h-1 w-10 rounded-full bg-white/30 mb-1" />
@@ -1159,7 +1159,7 @@ const StoryViewer = ({
             }}
           >
             <div
-              className="flex flex-col max-h-[70%] w-full rounded-t-[28px] border-t border-white/15 bg-black/90 p-4 text-white shadow-2xl backdrop-blur-2xl animate-in slide-in-from-bottom duration-300"
+              className="flex flex-col max-h-[70%] w-full rounded-t-[28px] border-t border-white/15 bg-black/90 p-4 text-white shadow-2xl backdrop-blur-xl animate-in slide-in-from-bottom duration-300"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="mx-auto h-1 w-10 rounded-full bg-white/30 mb-3" />

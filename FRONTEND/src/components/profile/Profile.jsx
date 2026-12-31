@@ -862,7 +862,7 @@ const Profile = () => {
                   align="end"
                   side="bottom"
                   sideOffset={8}
-                  className="w-[300px] sm:w-[320px] p-4 rounded-3xl bg-[var(--surface)] border border-[var(--border)] shadow-2xl backdrop-blur-2xl space-y-3 z-[100]"
+                  className="w-[300px] sm:w-[320px] p-4 rounded-3xl bg-[var(--surface)] border border-[var(--border)] shadow-2xl backdrop-blur-xl space-y-3 z-[100]"
                 >
                   {userProfile?.whoCanMessage === "no_one" ? (
                     <div className="space-y-3">
@@ -1954,7 +1954,7 @@ const Profile = () => {
       <Dialog open={photoOpen} onOpenChange={setPhotoOpen}>
         <DialogContent
           showCloseButton={false}
-          className="w-fit min-w-[min(90vw,320px)] max-w-[min(94vw,560px)] sm:max-w-[min(94vw,560px)] h-fit p-0 !gap-0 overflow-hidden border border-white/10 bg-black/90 backdrop-blur-2xl rounded-3xl shadow-[0_32px_80px_rgba(0,0,0,0.85)]"
+          className="w-fit min-w-[min(90vw,320px)] max-w-[min(94vw,560px)] sm:max-w-[min(94vw,560px)] h-fit p-0 !gap-0 overflow-hidden border border-white/10 bg-black/90 backdrop-blur-xl rounded-3xl shadow-[0_32px_80px_rgba(0,0,0,0.85)]"
         >
           <DialogTitle className="sr-only">Profile photo of {userProfile?.fullName || userProfile?.username}</DialogTitle>
 
@@ -2008,7 +2008,7 @@ const Profile = () => {
       <Dialog open={coverOpen} onOpenChange={setCoverOpen}>
         <DialogContent
           showCloseButton={false}
-          className="w-fit min-w-[min(90vw,340px)] max-w-[min(94vw,1100px)] sm:max-w-[min(94vw,1100px)] h-fit p-0 !gap-0 overflow-hidden border border-white/10 bg-black/90 backdrop-blur-2xl rounded-3xl shadow-[0_32px_80px_rgba(0,0,0,0.85)]"
+          className="w-fit min-w-[min(90vw,340px)] max-w-[min(94vw,1100px)] sm:max-w-[min(94vw,1100px)] h-fit p-0 !gap-0 overflow-hidden border border-white/10 bg-black/90 backdrop-blur-xl rounded-3xl shadow-[0_32px_80px_rgba(0,0,0,0.85)]"
         >
           <DialogTitle className="sr-only">Cover photo of {userProfile?.fullName || userProfile?.username}</DialogTitle>
 
@@ -2044,7 +2044,7 @@ const Profile = () => {
             <img
               src={coverUrl}
               alt="Cover"
-              className="block w-auto h-auto max-w-[min(90vw,1060px)] max-h-[80vh] object-contain rounded-2xl shadow-2xl"
+              className="block w-auto h-auto max-w-[min(90vw,1060px)] max-h-[80dvh] object-contain rounded-2xl shadow-2xl"
               draggable={false}
             />
           </div>
@@ -2120,7 +2120,7 @@ const Profile = () => {
             </DialogTitle>
           </DialogHeader>
 
-          <div className="max-h-[55vh] overflow-y-auto p-2">
+          <div className="max-h-[55dvh] overflow-y-auto p-2">
             {people.length === 0 ? (
               <div className="py-10 text-center">
                 <Compass
@@ -2169,17 +2169,17 @@ const Profile = () => {
 
       {/* ═══ Create Story Highlight Dialog ═══ */}
       <Dialog open={newHighlightOpen} onOpenChange={setNewHighlightOpen}>
-        <DialogContent className="max-w-md p-0 overflow-y-auto overflow-x-hidden border border-white/10 bg-[#161722]/95 backdrop-blur-2xl rounded-3xl shadow-[0_32px_80px_rgba(0,0,0,0.85)]">
-          <div className="flex items-center justify-between px-5 py-4 border-b border-white/10 bg-white/5">
+        <DialogContent className="max-w-md p-0 overflow-y-auto overflow-x-hidden border border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-xl rounded-3xl shadow-[0_32px_80px_rgba(0,0,0,0.5)] text-[var(--foreground)]">
+          <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--border)] bg-[var(--surface-2)]/50">
             <div className="flex items-center gap-2.5">
               <div className="size-8 rounded-full bg-gradient-to-tr from-amber-500 via-pink-500 to-purple-600 flex items-center justify-center text-white shadow-md">
                 <Plus className="size-4" strokeWidth={2.5} />
               </div>
               <div>
-                <DialogTitle className="text-base font-semibold text-white">
+                <DialogTitle className="text-base font-semibold text-[var(--foreground)]">
                   New Highlight
                 </DialogTitle>
-                <p className="text-[11px] text-white/50">
+                <p className="text-[11px] text-[var(--muted-foreground)]">
                   Save stories or photos to your profile
                 </p>
               </div>
@@ -2187,7 +2187,7 @@ const Profile = () => {
             <button
               type="button"
               onClick={() => setNewHighlightOpen(false)}
-              className="size-8 rounded-full flex items-center justify-center text-white/60 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              className="size-8 rounded-full flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
             >
               <X className="size-4" />
             </button>
@@ -2197,7 +2197,7 @@ const Profile = () => {
             {/* Live Highlight Circle Preview */}
             <div className="flex flex-col items-center justify-center py-2">
               <div className="relative size-20 sm:size-22 rounded-full p-[3px] bg-gradient-to-tr from-amber-500 via-pink-500 to-purple-600 shadow-xl group">
-                <div className="size-full rounded-full overflow-hidden bg-[#181926] ring-2 ring-[#161722] flex items-center justify-center">
+                <div className="size-full rounded-full overflow-hidden bg-[var(--surface-2)] ring-2 ring-[var(--surface)] flex items-center justify-center">
                   {selectedHighlightCover ||
                   selectedHighlightStories[0]?.image ||
                   profileStory?.items?.[0]?.image ||
@@ -2217,14 +2217,14 @@ const Profile = () => {
                   )}
                 </div>
               </div>
-              <span className="text-xs font-semibold text-white mt-2 truncate max-w-[140px]">
+              <span className="text-xs font-semibold text-[var(--foreground)] mt-2 truncate max-w-[140px]">
                 {newHighlightTitle.trim() || "Highlight Name"}
               </span>
             </div>
 
             {/* Title Input */}
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-white/80">
+              <label className="text-xs font-medium text-[var(--foreground)]/85">
                 Highlight Name <span className="text-pink-400">*</span>
               </label>
               <input
@@ -2234,7 +2234,7 @@ const Profile = () => {
                 onChange={(e) => setNewHighlightTitle(e.target.value)}
                 placeholder="e.g. Travel, Gym, Moments, Vibes..."
                 autoFocus
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white placeholder-white/40 text-sm focus:outline-none focus:border-[var(--primary)] focus:ring-1 focus:ring-[var(--primary)] transition-all"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] text-sm focus:outline-none focus:border-[var(--primary)] focus:ring-1 focus:ring-[var(--primary)] transition-all"
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && newHighlightTitle.trim()) {
                     handleCreateHighlightFromProfile();
@@ -2246,9 +2246,9 @@ const Profile = () => {
             {/* Select from Active Stories (if available) */}
             {profileStory?.items?.length > 0 && (
               <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs font-medium text-white/80">
+                <div className="flex items-center justify-between text-xs font-medium text-[var(--foreground)]/85">
                   <span>Select Stories</span>
-                  <span className="text-[11px] text-white/40">
+                  <span className="text-[11px] text-[var(--muted-foreground)]">
                     {selectedHighlightStories.length} selected
                   </span>
                 </div>
@@ -2281,7 +2281,7 @@ const Profile = () => {
                         className={`relative size-16 rounded-xl overflow-hidden shrink-0 border-2 transition-all cursor-pointer ${
                           isSelected
                             ? "border-[var(--primary)] ring-2 ring-[var(--primary)]/50 scale-95"
-                            : "border-white/10 opacity-75 hover:opacity-100"
+                            : "border-[var(--border)] opacity-75 hover:opacity-100"
                         }`}
                       >
                         <img
@@ -2306,7 +2306,7 @@ const Profile = () => {
             {/* Select from Posts as Cover (if available) */}
             {userProfile?.posts?.length > 0 && (
               <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs font-medium text-white/80">
+                <div className="flex items-center justify-between text-xs font-medium text-[var(--foreground)]/85">
                   <span>Choose Cover from Posts</span>
                 </div>
                 <div className="flex items-center gap-2 overflow-x-auto pb-1 scroll-hide">
@@ -2320,7 +2320,7 @@ const Profile = () => {
                         className={`relative size-14 rounded-xl overflow-hidden shrink-0 border-2 transition-all cursor-pointer ${
                           isCover
                             ? "border-[var(--primary)] ring-2 ring-[var(--primary)]/50 scale-95"
-                            : "border-white/10 opacity-75 hover:opacity-100"
+                            : "border-[var(--border)] opacity-75 hover:opacity-100"
                         }`}
                       >
                         <img
@@ -2344,7 +2344,7 @@ const Profile = () => {
           </div>
 
           {/* Action buttons */}
-          <div className="flex items-center justify-end gap-3 px-5 py-4 border-t border-white/10 bg-white/5">
+          <div className="flex items-center justify-end gap-3 px-5 py-4 border-t border-[var(--border)] bg-[var(--surface-2)]/50">
             <button
               type="button"
               onClick={() => {
@@ -2353,7 +2353,7 @@ const Profile = () => {
                 setSelectedHighlightStories([]);
                 setSelectedHighlightCover("");
               }}
-              className="px-4 py-2 rounded-xl text-xs font-semibold text-white/70 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              className="px-4 py-2 rounded-xl text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
             >
               Cancel
             </button>
@@ -2375,13 +2375,13 @@ const Profile = () => {
         open={Boolean(deleteHighlightTarget)}
         onOpenChange={(open) => !open && setDeleteHighlightTarget(null)}
       >
-        <DialogContent className="max-w-sm p-5 border border-white/10 bg-[#161720]/95 backdrop-blur-2xl rounded-2xl shadow-2xl">
+        <DialogContent className="max-w-sm p-5 border border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-xl rounded-2xl shadow-2xl text-[var(--foreground)]">
           <DialogHeader>
-            <DialogTitle className="text-base font-semibold text-white">
+            <DialogTitle className="text-base font-semibold text-[var(--foreground)]">
               Delete Highlight?
             </DialogTitle>
           </DialogHeader>
-          <p className="text-xs text-white/60 mt-1">
+          <p className="text-xs text-[var(--muted-foreground)] mt-1">
             Are you sure you want to delete &ldquo;{deleteHighlightTarget?.name}&rdquo;?
             This will remove the highlight from your profile.
           </p>
@@ -2389,7 +2389,7 @@ const Profile = () => {
             <button
               type="button"
               onClick={() => setDeleteHighlightTarget(null)}
-              className="px-4 py-2 rounded-xl text-xs font-semibold text-white/70 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              className="px-4 py-2 rounded-xl text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
             >
               Cancel
             </button>

@@ -37,7 +37,7 @@ import {
   updateCollectionInList,
 } from "@/redux/authSlice";
 import SaveToCollectionModal from "@/components/feed/SaveToCollectionModal";
-import { useBackButtonClose } from "@/hooks/useBackButtonClose";
+import { useBackButtonClose, useBodyScrollLock } from "@/hooks/useBackButtonClose";
 
 const SavedCollectionsSection = ({
   allBookmarks = [],
@@ -61,6 +61,7 @@ const SavedCollectionsSection = ({
 
   useBackButtonClose(Boolean(showCreateModal), () => setShowCreateModal(false));
   useBackButtonClose(Boolean(renamingCol), () => setRenamingCol(null));
+  useBodyScrollLock(Boolean(showCreateModal || renamingCol));
   const [renameValue, setRenameValue] = useState("");
 
   // Post targeted for SaveToCollectionModal from profile grid
@@ -516,14 +517,14 @@ const SavedCollectionsSection = ({
                           <AnimatedIcon icon={EllipsisIcon} size={14} />
                         </button>
                       </PopoverTrigger>
-                      <PopoverContent align="end" className="w-36 p-1 bg-[#181a2e] border-white/10 text-white">
+                      <PopoverContent align="end" className="w-36 p-1 bg-[var(--surface)] border border-[var(--border)] text-[var(--foreground)] shadow-xl">
                         <button
                           type="button"
                           onClick={() => {
                             setRenamingCol(col);
                             setRenameValue(col.name);
                           }}
-                          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs hover:bg-white/10 transition-colors text-left cursor-pointer group"
+                          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs hover:bg-[var(--surface-2)] transition-colors text-left cursor-pointer group"
                         >
                           <AnimatedIcon icon={PencilIcon} size={13} />
                           <span>Rename</span>
@@ -531,7 +532,7 @@ const SavedCollectionsSection = ({
                         <button
                           type="button"
                           onClick={(e) => handleDeleteCollection(col._id, e)}
-                          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs text-red-400 hover:bg-red-500/20 transition-colors text-left cursor-pointer group"
+                          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs text-red-500 dark:text-red-400 hover:bg-red-500/15 transition-colors text-left cursor-pointer group"
                         >
                           <AnimatedIcon icon={Trash2Icon} size={13} />
                           <span>Delete</span>

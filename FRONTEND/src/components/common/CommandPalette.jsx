@@ -147,7 +147,7 @@ const CommandPalette = () => {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent
         showCloseButton={false}
-        className="!p-0 gap-0 max-w-xl w-[calc(100%-1.5rem)] max-sm:top-4 max-sm:bottom-auto overflow-hidden rounded-3xl bg-[var(--surface)]/95 backdrop-blur-2xl border border-[var(--border)] shadow-2xl"
+        className="!p-0 gap-0 max-w-xl w-[calc(100%-1.5rem)] max-sm:top-4 max-sm:bottom-auto overflow-hidden rounded-3xl bg-[var(--surface)]/95 backdrop-blur-xl border border-[var(--border)] shadow-2xl"
       >
         <DialogTitle className="sr-only">Command Palette</DialogTitle>
 

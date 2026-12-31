@@ -62,10 +62,10 @@ const QuotePostModal = ({ isOpen, onClose, post }) => {
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-[460px] p-0 rounded-3xl bg-[#0e1122]/95 border border-white/10 backdrop-blur-2xl shadow-2xl overflow-y-auto overflow-x-hidden select-none">
-        <DialogHeader className="px-5 py-3.5 border-b border-white/10 flex items-center justify-between">
-          <DialogTitle className="text-sm font-bold text-white flex items-center gap-2">
-            <span className="p-1 rounded-lg bg-emerald-500/15 text-emerald-400">
+      <DialogContent className="max-w-[460px] p-0 rounded-3xl bg-[var(--surface)]/95 border border-[var(--border)] backdrop-blur-xl shadow-2xl overflow-y-auto overflow-x-hidden select-none">
+        <DialogHeader className="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between">
+          <DialogTitle className="text-sm font-bold text-[var(--foreground)] flex items-center gap-2">
+            <span className="p-1 rounded-lg bg-emerald-500/15 text-emerald-500 dark:text-emerald-400">
               <Sparkles className="size-3.5" />
             </span>
             Quote Post
@@ -75,9 +75,9 @@ const QuotePostModal = ({ isOpen, onClose, post }) => {
         <form onSubmit={handleShareQuote} className="p-5 flex flex-col gap-4">
           {/* User input row */}
           <div className="flex items-start gap-3">
-            <Avatar className="size-10 rounded-2xl border border-white/15 shrink-0">
+            <Avatar className="size-10 rounded-2xl border border-[var(--border)] shrink-0">
               <AvatarImage src={user?.profilePicture} className="object-cover" />
-              <AvatarFallback className="bg-zinc-800 text-white font-bold text-xs">
+              <AvatarFallback className="bg-[var(--surface-2)] text-[var(--foreground)] font-bold text-xs">
                 {user?.fullName?.[0] || user?.username?.[0] || "U"}
               </AvatarFallback>
             </Avatar>
@@ -87,15 +87,15 @@ const QuotePostModal = ({ isOpen, onClose, post }) => {
               placeholder="Add your thoughts or commentary…"
               maxLength={400}
               rows={3}
-              className="flex-1 bg-transparent text-sm text-white placeholder-white/40 resize-none outline-none leading-relaxed font-sans"
+              className="flex-1 bg-transparent text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] resize-none outline-none leading-relaxed font-sans"
               autoFocus
             />
           </div>
 
           {/* Quoted post card preview */}
-          <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 flex gap-3 overflow-hidden">
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)]/60 p-3 flex gap-3 overflow-hidden">
             {post.image && (
-              <div className="size-16 rounded-xl overflow-hidden bg-black/40 shrink-0 border border-white/10">
+              <div className="size-16 rounded-xl overflow-hidden bg-black/40 shrink-0 border border-[var(--border)]">
                 {post.mediaType === "video" ? (
                   <video src={post.image} className="size-full object-cover" />
                 ) : (
@@ -107,11 +107,11 @@ const QuotePostModal = ({ isOpen, onClose, post }) => {
               <div className="flex items-center gap-1.5 flex-wrap">
                 {collaborators.length > 0 ? (
                   <div className="relative size-6 shrink-0 select-none mr-0.5">
-                    <Avatar className="absolute top-0 left-0 size-4 border border-zinc-900 shadow-sm">
+                    <Avatar className="absolute top-0 left-0 size-4 border border-[var(--surface)] shadow-sm">
                       <AvatarImage src={originalAuthor.profilePicture} />
                       <AvatarFallback className="text-[7px]">U</AvatarFallback>
                     </Avatar>
-                    <Avatar className="absolute bottom-0 right-0 size-4 border border-zinc-900 shadow-sm">
+                    <Avatar className="absolute bottom-0 right-0 size-4 border border-[var(--surface)] shadow-sm">
                       <AvatarImage src={collaborators[0]?.profilePicture} />
                       <AvatarFallback className="text-[7px]">U</AvatarFallback>
                     </Avatar>
@@ -122,30 +122,30 @@ const QuotePostModal = ({ isOpen, onClose, post }) => {
                     <AvatarFallback className="text-[9px]">U</AvatarFallback>
                   </Avatar>
                 )}
-                <p className="text-xs font-semibold text-white truncate">
+                <p className="text-xs font-semibold text-[var(--foreground)] truncate">
                   {originalDisplayName}
                 </p>
                 {collaborators.length > 0 && (
                   <>
-                    <span className="text-[11px] text-white/50 font-normal">and</span>
-                    <p className="text-xs font-semibold text-white truncate">
+                    <span className="text-[11px] text-[var(--muted-foreground)] font-normal">and</span>
+                    <p className="text-xs font-semibold text-[var(--foreground)] truncate">
                       {collaborators[0]?.fullName || collaborators[0]?.username}
                     </p>
                     {collaborators.length > 1 && (
-                      <span className="text-[10px] text-white/50">
+                      <span className="text-[10px] text-[var(--muted-foreground)]">
                         +{collaborators.length - 1}
                       </span>
                     )}
                   </>
                 )}
                 {collaborators.length === 0 && originalAuthor.username && (
-                  <span className="text-[11px] text-white/40 truncate">
+                  <span className="text-[11px] text-[var(--muted-foreground)] truncate">
                     @{originalAuthor.username}
                   </span>
                 )}
               </div>
               {post.caption && (
-                <p className="text-xs text-white/70 line-clamp-2 mt-1 leading-snug">
+                <p className="text-xs text-[var(--foreground)]/75 line-clamp-2 mt-1 leading-snug">
                   {post.caption}
                 </p>
               )}
@@ -153,15 +153,15 @@ const QuotePostModal = ({ isOpen, onClose, post }) => {
           </div>
 
           {/* Footer actions */}
-          <div className="flex items-center justify-between pt-2 border-t border-white/10">
-            <span className="text-[11px] text-white/40">
+          <div className="flex items-center justify-between pt-2 border-t border-[var(--border)]">
+            <span className="text-[11px] text-[var(--muted-foreground)]">
               {caption.length}/400
             </span>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-white/60 hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
               >
                 Cancel
               </button>
