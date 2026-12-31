@@ -127,7 +127,7 @@ const NovaAiWidget = () => {
             style={{ transformOrigin: "calc(100% - 24px) 100%" }}
             className="
               nova-ai-drawer fixed z-[10020] overflow-hidden will-change-transform
-              inset-x-3 bottom-[calc(8.25rem+env(safe-area-inset-bottom,0px))]
+              inset-x-3 bottom-[calc(8.9rem+env(safe-area-inset-bottom,0px))]
               h-[min(64dvh,540px,calc(100dvh-9.25rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)))]
               md:inset-x-auto md:right-6 md:bottom-[5.25rem] md:w-[390px] md:h-[min(72dvh,580px)]
               rounded-3xl border border-[var(--border)]
@@ -158,7 +158,7 @@ const NovaAiWidget = () => {
         title={open ? "Close Nova AI" : "Ask Nova AI"}
         className={`
           fixed right-4 md:right-6 z-40
-          bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] md:bottom-6
+          bottom-[calc(5.4rem+env(safe-area-inset-bottom,0px))] md:bottom-6
           group flex items-center justify-center
           size-12 rounded-full
           cursor-pointer outline-none

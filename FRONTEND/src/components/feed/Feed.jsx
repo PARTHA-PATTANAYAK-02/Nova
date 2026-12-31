@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSelector } from "react-redux";
-import { Link } from "react-router-dom";
+import { useDispatch, useSelector } from "react-redux";
+import { Link, useNavigate } from "react-router-dom";
+import axios from "axios";
 import StoriesBar from "@/components/feed/StoriesBar";
 import Posts from "@/components/feed/Posts";
 import Post from "@/components/feed/Post";
@@ -8,7 +9,9 @@ import MobileSuggested from "@/components/users/MobileSuggested";
 import { ErrorState } from "@/components/common/RequestState";
 import { fetchExploreCached, getExploreCacheSnapshot } from "@/lib/exploreCache";
 import { getDisplayName } from "@/lib/utils";
-import { ArrowDown, Command, Compass, Loader2, Search, Zap } from "lucide-react";
+import { apiUrl } from "@/lib/api";
+import { markNotificationsRead } from "@/redux/rtnSlice";
+import { ArrowDown, ArrowUpRight, Bell, Compass, Loader2, MessageCircle, Search, Zap } from "lucide-react";
 import { playCommentSound } from "@/lib/sound";
 
 /* time-based greeting */
@@ -96,7 +99,26 @@ const FeedGreeting = React.memo(({ user }) => {
 FeedGreeting.displayName = "FeedGreeting";
 
 const Feed = ({ requestState }) => {
+  const dispatch = useDispatch();
+  const navigate = useNavigate();
   const { user } = useSelector((s) => s.auth);
+  const { likeNotification, unreadCount } = useSelector(
+    (s) => s.realTimeNotification
+  );
+  const unreadMessageCount = useMemo(
+    () => (likeNotification || []).filter((n) => n?.type === "message" && !n?.read).length,
+    [likeNotification]
+  );
+
+  const handleOpenNotifications = useCallback(() => {
+    if (unreadCount > 0) {
+      dispatch(markNotificationsRead());
+      axios
+        .patch(apiUrl("/api/v1/user/notifications/read"), {}, { withCredentials: true })
+        .catch(() => undefined);
+    }
+    navigate("/notifications");
+  }, [dispatch, navigate, unreadCount]);
 
   const [activeTab, setActiveTab] = useState("feed");
   const initialSnapshot = getExploreCacheSnapshot();
@@ -250,19 +272,51 @@ const Feed = ({ requestState }) => {
           </span>
         </Link>
 
-        <button
-          type="button"
-          onClick={() =>
-            window.dispatchEvent(new CustomEvent("nova:open-command-palette"))
-          }
-          className="flex items-center gap-2 h-9 px-3.5 rounded-full bg-[var(--surface)]/85 hover:bg-[var(--surface-2)]/95 backdrop-blur-xl border border-[var(--border)]/75 hover:border-[var(--primary)]/40 text-[var(--muted-foreground)] hover:text-[var(--foreground)] active:scale-[0.96] transition-all shadow-[0_6px_18px_-10px_var(--glow)] outline-none focus-visible:!shadow-none cursor-pointer"
-          aria-label="Quick jump and commands"
-        >
-          <Command className="size-4 text-[var(--primary)] shrink-0" strokeWidth={2.2} />
-          <span className="text-[12.5px] font-medium tracking-[-0.01em] whitespace-nowrap">
-            Quick jump…
-          </span>
-        </button>
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() =>
+              window.dispatchEvent(new CustomEvent("nova:open-command-palette"))
+            }
+            className="flex items-center gap-1 h-9 px-2.5 rounded-full bg-[var(--surface)]/85 hover:bg-[var(--surface-2)]/95 backdrop-blur-xl border border-[var(--border)]/75 hover:border-[var(--primary)]/40 text-[var(--muted-foreground)] hover:text-[var(--foreground)] active:scale-[0.95] transition-all shadow-[0_6px_18px_-10px_var(--glow)] outline-none focus-visible:!shadow-none cursor-pointer"
+            aria-label="Quick jump to pages, people, or settings"
+            title="Quick jump"
+          >
+            <ArrowUpRight className="size-3.5 text-[var(--primary)] shrink-0" strokeWidth={2.4} />
+            <span className="text-[11.5px] font-semibold tracking-[-0.01em] whitespace-nowrap">
+              Jump
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleOpenNotifications}
+            className="relative size-9 rounded-full flex items-center justify-center bg-[var(--surface)]/85 hover:bg-[var(--surface-2)]/95 backdrop-blur-xl border border-[var(--border)]/75 hover:border-[var(--primary)]/40 text-[var(--foreground)] active:scale-[0.94] transition-all shadow-[0_6px_18px_-10px_var(--glow)] outline-none focus-visible:!shadow-none cursor-pointer"
+            aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : "Notifications"}
+            title="Notifications"
+          >
+            <Bell className="size-[17px]" strokeWidth={2.1} />
+            {unreadCount > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9.5px] font-bold bg-rose-500 text-white border-2 border-[var(--background)] shadow-sm tabular-nums">
+                {unreadCount > 9 ? "9+" : unreadCount}
+              </span>
+            )}
+          </button>
+
+          <Link
+            to="/chat"
+            className="relative size-9 rounded-full flex items-center justify-center bg-[var(--surface)]/85 hover:bg-[var(--surface-2)]/95 backdrop-blur-xl border border-[var(--border)]/75 hover:border-[var(--primary)]/40 text-[var(--foreground)] active:scale-[0.94] transition-all shadow-[0_6px_18px_-10px_var(--glow)] outline-none focus-visible:!shadow-none cursor-pointer"
+            aria-label={unreadMessageCount > 0 ? `Messages (${unreadMessageCount} unread)` : "Messages"}
+            title="Messages"
+          >
+            <MessageCircle className="size-[17px]" strokeWidth={2.1} />
+            {unreadMessageCount > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9.5px] font-bold bg-rose-500 text-white border-2 border-[var(--background)] shadow-sm tabular-nums">
+                {unreadMessageCount > 9 ? "9+" : unreadMessageCount}
+              </span>
+            )}
+          </Link>
+        </div>
       </div>
 
       {/* ── Feed | Discover Top Bar (+ desktop Search pill) ── */}
